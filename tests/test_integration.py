@@ -7,8 +7,8 @@ import pytest
 from aiogram import Bot
 from aiogram.client.session.base import BaseSession
 from aiogram.methods import (AnswerPreCheckoutQuery, CreateInvoiceLink, EditMessageText, GetMe, SendInvoice,
-                             SendMessage, SendVideo)
-from aiogram.types import Chat, Message, Update, User, Video
+                             SendMessage, SendPhoto, SendVideo)
+from aiogram.types import Chat, Message, PhotoSize, Update, User, Video
 
 from savebox import bot as botmod
 from savebox.bot import App, build_dispatcher
@@ -42,6 +42,8 @@ class FakeSession(BaseSession):
             return BOT_USER
         if isinstance(method, SendVideo):
             return Message(**base, video=Video(file_id="VID", file_unique_id="u", width=1, height=1, duration=1))
+        if isinstance(method, SendPhoto):
+            return Message(**base, photo=[PhotoSize(file_id="PIC", file_unique_id="p", width=1, height=1)])
         if isinstance(method, (SendMessage, EditMessageText)):
             return Message(**base, text="x")
         if isinstance(method, SendInvoice):
@@ -110,7 +112,7 @@ def test_main_path_link_to_file_through_the_dispatcher(env):
 def test_every_user_command_answers(env, command):
     app, dp, bot, session = env
     feed(dp, bot, message(1, command))
-    assert any(isinstance(c, SendMessage) and c.text for c in session.calls), command
+    assert any(getattr(c, "text", None) or getattr(c, "caption", None) for c in session.calls), command
 
 
 def test_admin_commands_are_closed_to_others(env):

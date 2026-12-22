@@ -41,4 +41,4 @@ WEB_URL=https://ваш-домен/
 - Компьютер: кнопка для панели закладок.
 
 ## Правка
-Тексты — `web/strings.json`, вид — `web/style.css`, скачивание — `web/download.js`.
+Правила вида — `docs/product/BRAND.md`. Тексты — `web/strings.json`, вид и настроение Бокси — `web/style.css`, скачивание — `web/download.js`.

@@ -1,5 +1,6 @@
 """The page as a downloader: who may download, one link = one download, files stay private, Telegram copy."""
 import asyncio
+import threading
 import re
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -225,13 +226,21 @@ def test_failure_gives_the_quota_back_and_offers_the_page_limit(tmp_path, monkey
     scenario(tmp_path, story)
 
 
-def test_one_download_at_a_time_shared_with_the_bot(tmp_path):
+def test_one_download_at_a_time_shared_with_the_bot(tmp_path, monkeypatch):
+    asked, real = threading.Event(), media.download
+
+    def slow(*a, **kw):  # the first download must still run when the second one is asked for
+        asked.wait(5)
+        return real(*a, **kw)
+    monkeypatch.setattr(media, "download", slow)
+
     async def story(client, app, bot, server):
         await login(client, app)
         app.active.add(1)
         assert (await ask(client))["state"] == "error"
         app.active.discard(1)
         both = await asyncio.gather(ask(client), ask(client))
+        asked.set()
         assert sorted(j["state"] for j in both) == ["error", "wait"]
         await finish(client, next(j for j in both if "id" in j))
         assert app.db.get_user(1)["daily_count"] == 1

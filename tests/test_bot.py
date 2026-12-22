@@ -39,6 +39,7 @@ def make_msg(text="", uid=1, chat="private", reply_to=None):
     m.reply_document = AsyncMock(return_value=sent_doc)
     m.reply_animation = AsyncMock()
     m.answer = AsyncMock()
+    m.answer_photo = AsyncMock(return_value=SimpleNamespace(photo=[SimpleNamespace(file_id="PIC")]))
     m.status = status
     return m
 
@@ -399,7 +400,7 @@ def test_start_shows_menu_and_deep_link_opens_shop(tmp_path):
     app = make_app(tmp_path)
     m = make_msg("/start")
     asyncio.run(app.cmd_start(m, SimpleNamespace(args=None), make_bot()))
-    assert len(buttons(m.answer.await_args.kwargs["reply_markup"])) == 3
+    assert len(buttons(m.answer_photo.await_args.kwargs["reply_markup"])) == 3
     m = make_msg("/start pro")
     asyncio.run(app.cmd_start(m, SimpleNamespace(args="pro"), make_bot()))
     assert "SaveBox PRO" in m.answer.await_args.args[0] and "Left today: 2 of 2" in m.answer.await_args.args[0]

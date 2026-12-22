@@ -8,12 +8,16 @@ const say = (key, bad = false) => {
   $("msg").textContent = key ? $("msg").dataset[key] : "";
   field.setAttribute("aria-invalid", bad);
 };
-const refresh = () => box.classList.toggle("full", Boolean(findLink(field.value)));
+const refresh = () => {
+  box.classList.toggle("full", Boolean(findLink(field.value)));
+  if (box.dataset.mood !== "work") box.dataset.mood = ""; // Boxy: the last result is over
+};
 
 async function send() {
   const link = findLink(field.value);
   if (!link) {
     say("bad", true);
+    box.dataset.mood = "fail";
     field.focus();
     return;
   }

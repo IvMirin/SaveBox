@@ -25,6 +25,8 @@ from aiogram.types import (
     FSInputFile,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    InputProfilePhotoStatic,
+    InputSticker,
     LabeledPrice,
     Message,
     PreCheckoutQuery,
@@ -52,6 +54,9 @@ PENDING_TTL = 3600  # how long a link refused by the paywall waits for the payme
 PROGRESS_EVERY = 3.0  # seconds between progress updates; private chats only
 CONFETTI = "5046509860389126442"  # Telegram's built-in 🎉 message effect
 AUDIO_LABEL = "🎵 MP3"
+PICTURES = Path(__file__).parent / "pictures"  # Boxy, drawn from brand/
+STICKERS = {"01-wait": "👀", "02-work": "⏳", "03-done": "👍", "04-fail": "😢", "05-love": "❤️", "06-wow": "😮",
+            "07-sleep": "😴", "08-pro": "⭐"}
 PUSH_TICK = 900  # seconds between push rounds
 PUSH_BATCH = 3000  # users per ad per round
 AD_TEXT_MAX, AD_CAPTION_MAX = 3500, 900  # HTML length; Telegram limits are 4096 and 1024 visible characters
@@ -74,6 +79,7 @@ class App:
         self.current: dict[int, tuple] = {}  # user -> the (url, audio) being delivered now
         self.pending: OrderedDict = OrderedDict()  # user -> (jobs, expires): links to deliver right after payment
         self.sub_link: str | None = None  # reusable invoice link of the monthly subscription
+        self.welcome_photo: str | None = None  # Telegram's id of the /start picture
         self.pushing = False  # one push round at a time
         self.web = None  # savebox/web.py, when WEB_SERVER=1
         self.page_on = settings.web_server  # turned off when the page could not start: never send people there
@@ -859,7 +865,21 @@ class App:
             await self.route(m, bot, user["language"], [link], audio=audio)
             return
         markup = self.menu_kb(user["language"]) if m.chat.type == "private" else None
-        await m.answer(t(user["language"], "welcome", free=self.s.free_downloads_per_day), reply_markup=markup)
+        await self.greet(m, t(user["language"], "welcome", free=self.s.free_downloads_per_day), markup)
+
+    async def greet(self, m: Message, text: str, markup) -> None:
+        """/start in a private chat has Boxy's picture. No picture (switch, Telegram error) = the same text without it."""
+        if self.s.welcome_picture and m.chat.type == "private":
+            try:
+                sent = await m.answer_photo(self.welcome_photo or FSInputFile(PICTURES / "welcome.jpg"), caption=text,
+                                            reply_markup=markup)
+                if sent.photo:
+                    self.welcome_photo = sent.photo[-1].file_id  # uploaded once, then sent by its id
+                return
+            except (TelegramAPIError, OSError) as e:
+                self.welcome_photo = None
+                log.warning("welcome picture not sent: %s", e)
+        await m.answer(text, reply_markup=markup)
 
     def status_text(self, lang: str, user_id: int) -> str:
         u = self.db.usage(user_id, self.s.free_downloads_per_day)
@@ -1135,7 +1155,7 @@ class App:
         elif parts[1] == "help":
             text = ("Admin commands\n/admin — this panel\n/stats [days] — full report\n"
                     "/ad_new … — new ad (reply to the ad text; see 📢 Ads)\n/user <id> — user card\n"
-                    "/grant <id> <days> — gift PRO\n/refund <charge_id> — refund Stars")
+                    "/brand — set the bot picture and publish the stickers\n/grant <id> <days> — gift PRO\n/refund <charge_id> — refund Stars")
         elif parts[1] == "ad" and len(parts) == 4 and parts[2].isdigit():
             ad_id, action = int(parts[2]), parts[3]
             ad = self.db.ad_get(ad_id)
@@ -1185,6 +1205,30 @@ class App:
             else:
                 raise ValueError(f"unknown option {key!r}")
         return out
+
+    async def cmd_brand(self, m: Message, bot: Bot) -> None:
+        """Sets Boxy as the bot's picture and publishes the sticker pack. Only by the owner's command: a picture
+        chosen in BotFather is never replaced silently."""
+        if not self.is_admin(m):
+            return
+        lines = []
+        try:
+            await bot.set_my_profile_photo(InputProfilePhotoStatic(photo=FSInputFile(PICTURES / "avatar.jpg")))
+            lines.append("✅ Bot picture is set")
+        except TelegramAPIError as e:
+            lines.append(f"⚠ Bot picture: {e.message}")
+        name = f"boxy_by_{(await bot.me()).username}"  # Telegram requires the "_by_<bot>" ending
+        try:
+            try:
+                await bot.get_sticker_set(name)
+            except TelegramBadRequest:  # no such pack yet
+                await bot.create_new_sticker_set(m.from_user.id, name, "Boxy · SaveBox", [
+                    InputSticker(sticker=FSInputFile(PICTURES / "stickers" / f"{file}.png"), format="static", emoji_list=[emoji])
+                    for file, emoji in STICKERS.items()])
+            lines.append(f"✅ Stickers: https://t.me/addstickers/{name}")
+        except TelegramAPIError as e:
+            lines.append(f"⚠ Stickers: {e.message}")
+        await m.answer("\n".join(lines))
 
     async def cmd_ad_new(self, m: Message, command: CommandObject, bot: Bot) -> None:
         if not self.is_admin(m):
@@ -1409,6 +1453,7 @@ def build_dispatcher(app: App) -> Dispatcher:
     dp.message.register(app.cmd_refund, Command("refund"))
     dp.message.register(app.cmd_grant, Command("grant"))
     dp.message.register(app.cmd_admin, Command("admin"))
+    dp.message.register(app.cmd_brand, Command("brand"))
     dp.message.register(app.cmd_ad_new, Command("ad_new"))
     dp.message.register(app.cmd_user, Command("user"))
     dp.message.register(app.paid, F.successful_payment)

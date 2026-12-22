@@ -27,6 +27,7 @@ from urllib.parse import quote
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramForbiddenError
 from aiogram.types import FSInputFile
 from aiohttp import web
+from aiohttp.web_fileresponse import CONTENT_TYPES
 
 from scripts.build_web import build
 
@@ -47,11 +48,12 @@ WAITING_MAX = 20  # longer queue = tell visitors to come back instead of making 
 CALLS_PER_MINUTE = 40  # POST requests per address
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
-                               "connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; "
+                               "font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; "
                                "frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
+CONTENT_TYPES.add_type("font/woff2", ".woff2")  # aiohttp does not know it
 MIME = {".mp4": "video/mp4", ".mp3": "audio/mpeg", ".webm": "video/webm", ".m4a": "audio/mp4"}
 
 

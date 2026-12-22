@@ -18,7 +18,7 @@ SUPPORTED = {
 
 T = {
     "en": {
-        "welcome": "👋 Send me a link to a video and I'll send back the file.\n\n🆓 {free} downloads a day, YouTube Shorts included\n⭐ PRO: full YouTube videos, no daily limit, no queue\n\n👇 Paste a link to start",
+        "welcome": "👋 I'm Boxy. Send me a link to a video and I'll send back the file.\n\n🆓 {free} downloads a day, YouTube Shorts included\n⭐ PRO: full YouTube videos, no daily limit, no queue\n\n👇 Paste a link to start",
         "about": "Send a link to a video and get the file right here in Telegram.\n\n• Free downloads every day\n• Video or MP3\n• Your links and files are not stored\n\nTap Start and paste a link.",
         "short_about": "Send a video link, get the file. Video or MP3, free every day.",
         "help": "Send a public video link. In groups: /dl <link> or mention me. YouTube: Shorts are free, full videos are in PRO.\n\n/pro — plans and prices\n/me — my status\n/mp3 <link> — audio only\n/referral — free bonus downloads\n/language — language\n/privacy · /terms · /paysupport",
@@ -99,7 +99,7 @@ T = {
         "btn_disconnect": "🔌 Disconnect (web)",
     },
     "ru": {
-        "welcome": "👋 Пришли ссылку на видео, и я отправлю его файлом.\n\n🆓 Бесплатных загрузок в день: {free}, включая YouTube Shorts\n⭐ PRO: полные видео с YouTube, без дневного лимита и очереди\n\n👇 Вставь ссылку, чтобы начать",
+        "welcome": "👋 Я Бокси. Пришли ссылку на видео, и я отправлю его файлом.\n\n🆓 Бесплатных загрузок в день: {free}, включая YouTube Shorts\n⭐ PRO: полные видео с YouTube, без дневного лимита и очереди\n\n👇 Вставь ссылку, чтобы начать",
         "about": "Пришли ссылку на видео и получи файл прямо здесь, в Telegram.\n\n• Бесплатные загрузки каждый день\n• Видео или MP3\n• Ссылки и файлы не сохраняются\n\nНажми «Старт» и вставь ссылку.",
         "short_about": "Пришли ссылку на видео и получи файл. Видео или MP3, каждый день бесплатно.",
         "help": "Отправь публичную ссылку на видео. В группе: /dl <ссылка> или упомяни меня. YouTube: Shorts — бесплатно, полные видео — в PRO.\n\n/pro — тарифы и цены\n/me — мой статус\n/mp3 <ссылка> — только аудио\n/referral — бесплатные бонусные загрузки\n/language — язык\n/privacy · /terms · /paysupport",
@@ -180,7 +180,7 @@ T = {
         "btn_disconnect": "🔌 Отключить (web)",
     },
     "uk": {
-        "welcome": "👋 Надішли посилання на відео, і я пришлю файл.\n\n🆓 Безкоштовних завантажень на день: {free}, разом із YouTube Shorts\n⭐ PRO: повні відео з YouTube, без денного ліміту й черги\n\n👇 Встав посилання, щоб почати",
+        "welcome": "👋 Я Боксі. Надішли посилання на відео, і я надішлю файл.\n\n🆓 Безкоштовних завантажень на день: {free}, разом із YouTube Shorts\n⭐ PRO: повні відео з YouTube, без денного ліміту й черги\n\n👇 Встав посилання, щоб почати",
         "about": "Надішли посилання на відео й отримай файл прямо тут, у Telegram.\n\n• Безкоштовні завантаження щодня\n• Відео або MP3\n• Твої посилання й файли не зберігаються\n\nНатисни «Запустити» і встав посилання.",
         "short_about": "Надішли посилання на відео й отримай файл. Відео або MP3, щодня безкоштовно.",
         "help": "Надішли публічне посилання на відео. У групі: /dl <посилання> або згадай мене. YouTube: Shorts безкоштовно, повні відео — в PRO.\n\n/pro — тарифи й ціни\n/me — мій статус\n/mp3 <посилання> — лише аудіо\n/referral — безкоштовні бонусні завантаження\n/language — мова\n/privacy · /terms · /paysupport",
@@ -261,7 +261,7 @@ T = {
         "btn_disconnect": "🔌 Відключити (web)",
     },
     "es": {
-        "welcome": "👋 Envíame el enlace de un vídeo y te mando el archivo.\n\n🆓 Descargas gratis al día: {free}, YouTube Shorts incluidos\n⭐ PRO: vídeos completos de YouTube, sin límite diario y sin cola\n\n👇 Pega un enlace para empezar",
+        "welcome": "👋 Soy Boxy. Envíame el enlace de un vídeo y te mando el archivo.\n\n🆓 Descargas gratis al día: {free}, YouTube Shorts incluidos\n⭐ PRO: vídeos completos de YouTube, sin límite diario y sin cola\n\n👇 Pega un enlace para empezar",
         "about": "Envía el enlace de un vídeo y recibe el archivo aquí mismo, en Telegram.\n\n• Descargas gratis cada día\n• Vídeo o MP3\n• Tus enlaces y archivos no se guardan\n\nPulsa Iniciar y pega un enlace.",
         "short_about": "Envía el enlace de un vídeo y recibe el archivo. Vídeo o MP3, gratis cada día.",
         "help": "Envía un enlace público de vídeo. En grupos: /dl <enlace> o menciónme. YouTube: los Shorts son gratis, los vídeos completos están en PRO.\n\n/pro — planes y precios\n/me — mi estado\n/mp3 <enlace> — solo audio\n/referral — descargas extra gratis\n/language — idioma\n/privacy · /terms · /paysupport",
@@ -342,7 +342,7 @@ T = {
         "btn_disconnect": "🔌 Desconectar (web)",
     },
     "pt": {
-        "welcome": "👋 Me envie o link de um vídeo e eu devolvo o arquivo.\n\n🆓 Downloads grátis por dia: {free}, incluindo YouTube Shorts\n⭐ PRO: vídeos completos do YouTube, sem limite diário e sem fila\n\n👇 Cole um link para começar",
+        "welcome": "👋 Eu sou o Boxy. Me envie o link de um vídeo e eu devolvo o arquivo.\n\n🆓 Downloads grátis por dia: {free}, incluindo YouTube Shorts\n⭐ PRO: vídeos completos do YouTube, sem limite diário e sem fila\n\n👇 Cole um link para começar",
         "about": "Envie o link de um vídeo e receba o arquivo aqui mesmo, no Telegram.\n\n• Downloads grátis todo dia\n• Vídeo ou MP3\n• Seus links e arquivos não são guardados\n\nToque em Começar e cole um link.",
         "short_about": "Envie o link de um vídeo e receba o arquivo. Vídeo ou MP3, grátis todo dia.",
         "help": "Envie um link público de vídeo. Em grupos: /dl <link> ou me mencione. YouTube: Shorts são grátis, vídeos completos estão no PRO.\n\n/pro — planos e preços\n/me — meu status\n/mp3 <link> — só áudio\n/referral — downloads extras grátis\n/language — idioma\n/privacy · /terms · /paysupport",
@@ -423,7 +423,7 @@ T = {
         "btn_disconnect": "🔌 Desconectar (web)",
     },
     "de": {
-        "welcome": "👋 Schick mir den Link zu einem Video und ich schicke dir die Datei.\n\n🆓 Gratis-Downloads pro Tag: {free}, YouTube Shorts inklusive\n⭐ PRO: komplette YouTube-Videos, kein Tageslimit, keine Warteschlange\n\n👇 Füg einen Link ein, um zu starten",
+        "welcome": "👋 Ich bin Boxy. Schick mir den Link zu einem Video und ich schicke dir die Datei.\n\n🆓 Gratis-Downloads pro Tag: {free}, YouTube Shorts inklusive\n⭐ PRO: komplette YouTube-Videos, kein Tageslimit, keine Warteschlange\n\n👇 Füg einen Link ein, um zu starten",
         "about": "Schick den Link zu einem Video und bekomm die Datei direkt hier in Telegram.\n\n• Jeden Tag Gratis-Downloads\n• Video oder MP3\n• Deine Links und Dateien werden nicht gespeichert\n\nTippe auf Starten und füg einen Link ein.",
         "short_about": "Video-Link senden, Datei bekommen. Video oder MP3, jeden Tag gratis.",
         "help": "Schick einen öffentlichen Video-Link. In Gruppen: /dl <Link> oder erwähne mich. YouTube: Shorts sind gratis, komplette Videos gibt es in PRO.\n\n/pro — Tarife und Preise\n/me — mein Status\n/mp3 <Link> — nur Audio\n/referral — kostenlose Bonus-Downloads\n/language — Sprache\n/privacy · /terms · /paysupport",
@@ -504,7 +504,7 @@ T = {
         "btn_disconnect": "🔌 Trennen (web)",
     },
     "tr": {
-        "welcome": "👋 Bana bir video bağlantısı gönder, dosyayı yollayayım.\n\n🆓 Günlük ücretsiz indirme: {free}, YouTube Shorts dahil\n⭐ PRO: tam YouTube videoları, günlük sınır yok, sıra yok\n\n👇 Başlamak için bir bağlantı yapıştır",
+        "welcome": "👋 Ben Boxy. Bana bir video bağlantısı gönder, dosyayı yollayayım.\n\n🆓 Günlük ücretsiz indirme: {free}, YouTube Shorts dahil\n⭐ PRO: tam YouTube videoları, günlük sınır yok, sıra yok\n\n👇 Başlamak için bir bağlantı yapıştır",
         "about": "Bir video bağlantısı gönder, dosyayı doğrudan burada, Telegram'da al.\n\n• Her gün ücretsiz indirme\n• Video veya MP3\n• Bağlantıların ve dosyaların saklanmaz\n\nBaşlat'a dokun ve bir bağlantı yapıştır.",
         "short_about": "Video bağlantısı gönder, dosyayı al. Video veya MP3, her gün ücretsiz.",
         "help": "Herkese açık bir video bağlantısı gönder. Grupta: /dl <bağlantı> yaz veya beni etiketle. YouTube: Shorts ücretsiz, tam videolar PRO'da.\n\n/pro — planlar ve fiyatlar\n/me — durumum\n/mp3 <bağlantı> — yalnızca ses\n/referral — ücretsiz bonus indirmeler\n/language — dil\n/privacy · /terms · /paysupport",
@@ -585,7 +585,7 @@ T = {
         "btn_disconnect": "🔌 Bağlantıyı kes (web)",
     },
     "id": {
-        "welcome": "👋 Kirim tautan video, nanti saya kirim filenya.\n\n🆓 Unduhan gratis per hari: {free}, termasuk YouTube Shorts\n⭐ PRO: video YouTube lengkap, tanpa batas harian, tanpa antre\n\n👇 Tempel tautan untuk mulai",
+        "welcome": "👋 Saya Boxy. Kirim tautan video, nanti saya kirim filenya.\n\n🆓 Unduhan gratis per hari: {free}, termasuk YouTube Shorts\n⭐ PRO: video YouTube lengkap, tanpa batas harian, tanpa antre\n\n👇 Tempel tautan untuk mulai",
         "about": "Kirim tautan video dan dapatkan filenya langsung di Telegram.\n\n• Unduhan gratis setiap hari\n• Video atau MP3\n• Tautan dan filemu tidak disimpan\n\nKetuk Mulai dan tempel tautan.",
         "short_about": "Kirim tautan video, dapatkan filenya. Video atau MP3, gratis setiap hari.",
         "help": "Kirim tautan video publik. Di grup: /dl <tautan> atau sebut saya. YouTube: Shorts gratis, video lengkap ada di PRO.\n\n/pro — paket dan harga\n/me — status saya\n/mp3 <tautan> — audio saja\n/referral — unduhan bonus gratis\n/language — bahasa\n/privacy · /terms · /paysupport",
@@ -666,7 +666,7 @@ T = {
         "btn_disconnect": "🔌 Putuskan (web)",
     },
     "hi": {
-        "welcome": "👋 मुझे किसी वीडियो का लिंक भेजें और मैं आपको फ़ाइल भेज दूँगा।\n\n🆓 हर दिन मुफ़्त डाउनलोड: {free}, YouTube Shorts समेत\n⭐ PRO: पूरे YouTube वीडियो, कोई दैनिक सीमा नहीं, कोई कतार नहीं\n\n👇 शुरू करने के लिए लिंक पेस्ट करें",
+        "welcome": "👋 मैं Boxy हूँ। मुझे किसी वीडियो का लिंक भेजें और मैं आपको फ़ाइल भेज दूँगा।\n\n🆓 हर दिन मुफ़्त डाउनलोड: {free}, YouTube Shorts समेत\n⭐ PRO: पूरे YouTube वीडियो, कोई दैनिक सीमा नहीं, कोई कतार नहीं\n\n👇 शुरू करने के लिए लिंक पेस्ट करें",
         "about": "वीडियो का लिंक भेजें और फ़ाइल यहीं Telegram में पाएँ।\n\n• हर दिन मुफ़्त डाउनलोड\n• वीडियो या MP3\n• आपके लिंक और फ़ाइलें सहेजी नहीं जातीं\n\nStart पर टैप करें और लिंक पेस्ट करें।",
         "short_about": "वीडियो का लिंक भेजें, फ़ाइल पाएँ। वीडियो या MP3, हर दिन मुफ़्त।",
         "help": "किसी सार्वजनिक वीडियो का लिंक भेजें। ग्रुप में: /dl <लिंक> लिखें या मुझे मेंशन करें। YouTube: Shorts मुफ़्त हैं, पूरे वीडियो PRO में हैं।\n\n/pro — प्लान और कीमतें\n/me — मेरा स्टेटस\n/mp3 <लिंक> — सिर्फ़ ऑडियो\n/referral — मुफ़्त बोनस डाउनलोड\n/language — भाषा\n/privacy · /terms · /paysupport",
@@ -747,7 +747,7 @@ T = {
         "btn_disconnect": "🔌 हटाएँ (web)",
     },
     "ar": {
-        "welcome": "👋 أرسل لي رابط فيديو وسأرسل لك الملف.\n\n🆓 تنزيلات مجانية يوميًا: {free}، بما فيها YouTube Shorts\n⭐ PRO: فيديوهات YouTube كاملة، بلا حد يومي ولا طابور\n\n👇 الصق رابطًا لتبدأ",
+        "welcome": "👋 أنا Boxy. أرسل لي رابط فيديو وسأرسل لك الملف.\n\n🆓 تنزيلات مجانية يوميًا: {free}، بما فيها YouTube Shorts\n⭐ PRO: فيديوهات YouTube كاملة، بلا حد يومي ولا طابور\n\n👇 الصق رابطًا لتبدأ",
         "about": "أرسل رابط فيديو واحصل على الملف هنا في Telegram.\n\n• تنزيلات مجانية كل يوم\n• فيديو أو MP3\n• لا نخزّن روابطك ولا ملفاتك\n\nاضغط «بدء» والصق رابطًا.",
         "short_about": "أرسل رابط فيديو واحصل على الملف. فيديو أو MP3، مجانًا كل يوم.",
         "help": "أرسل رابط فيديو عامًا. في المجموعات: /dl <الرابط> أو أشر إليّ. YouTube: مقاطع Shorts مجانية، والفيديوهات الكاملة في PRO.\n\n/pro — الخطط والأسعار\n/me — حالتي\n/mp3 <الرابط> — الصوت فقط\n/referral — تنزيلات إضافية مجانية\n/language — اللغة\n/privacy · /terms · /paysupport",
@@ -828,7 +828,7 @@ T = {
         "btn_disconnect": "🔌 فصل (web)",
     },
     "vi": {
-        "welcome": "👋 Gửi mình link video, mình sẽ gửi lại file cho bạn.\n\n🆓 {free} lượt tải miễn phí mỗi ngày, gồm cả YouTube Shorts\n⭐ PRO: video YouTube đầy đủ, không giới hạn mỗi ngày, không xếp hàng\n\n👇 Dán link để bắt đầu",
+        "welcome": "👋 Mình là Boxy. Gửi mình link video, mình sẽ gửi lại file cho bạn.\n\n🆓 {free} lượt tải miễn phí mỗi ngày, gồm cả YouTube Shorts\n⭐ PRO: video YouTube đầy đủ, không giới hạn mỗi ngày, không xếp hàng\n\n👇 Dán link để bắt đầu",
         "about": "Gửi link video và nhận file ngay trong Telegram.\n\n• Lượt tải miễn phí mỗi ngày\n• Video hoặc MP3\n• Link và file của bạn không bị lưu\n\nChạm Start rồi dán link.",
         "short_about": "Gửi link video, nhận file. Video hoặc MP3, miễn phí mỗi ngày.",
         "help": "Gửi một link video công khai. Trong nhóm: /dl <link> hoặc nhắc đến mình. YouTube: Shorts miễn phí, video đầy đủ có trong PRO.\n\n/pro — gói và giá\n/me — trạng thái của tôi\n/mp3 <link> — chỉ âm thanh\n/referral — lượt tải thưởng miễn phí\n/language — ngôn ngữ\n/privacy · /terms · /paysupport",
@@ -909,7 +909,7 @@ T = {
         "btn_disconnect": "🔌 Ngắt kết nối (web)",
     },
     "fr": {
-        "welcome": "👋 Envoie-moi le lien d’une vidéo et je te renvoie le fichier.\n\n🆓 Téléchargements gratuits par jour : {free}, YouTube Shorts compris\n⭐ PRO : vidéos YouTube complètes, sans limite quotidienne ni file d’attente\n\n👇 Colle un lien pour commencer",
+        "welcome": "👋 Je suis Boxy. Envoie-moi le lien d’une vidéo et je te renvoie le fichier.\n\n🆓 Téléchargements gratuits par jour : {free}, YouTube Shorts compris\n⭐ PRO : vidéos YouTube complètes, sans limite quotidienne ni file d’attente\n\n👇 Colle un lien pour commencer",
         "about": "Envoie le lien d’une vidéo et reçois le fichier ici, dans Telegram.\n\n• Des téléchargements gratuits chaque jour\n• Vidéo ou MP3\n• Tes liens et fichiers ne sont pas conservés\n\nTouche Démarrer et colle un lien.",
         "short_about": "Envoie le lien d’une vidéo, reçois le fichier. Vidéo ou MP3, gratuit chaque jour.",
         "help": "Envoie le lien public d’une vidéo. En groupe : /dl <lien> ou mentionne-moi. YouTube : les Shorts sont gratuits, les vidéos complètes sont dans PRO.\n\n/pro — offres et tarifs\n/me — mon statut\n/mp3 <lien> — audio seul\n/referral — téléchargements bonus gratuits\n/language — langue\n/privacy · /terms · /paysupport",
@@ -990,7 +990,7 @@ T = {
         "btn_disconnect": "🔌 Déconnecter (web)",
     },
     "uz": {
-        "welcome": "👋 Menga video havolasini yuboring, faylini qaytarib yuboraman.\n\n🆓 Kuniga {free} ta bepul yuklash, YouTube Shorts ham kiradi\n⭐ PRO: toʻliq YouTube videolari, kunlik chegarasiz va navbatsiz\n\n👇 Boshlash uchun havolani qoʻying",
+        "welcome": "👋 Men Boxyman. Menga video havolasini yuboring, faylini qaytarib yuboraman.\n\n🆓 Kuniga {free} ta bepul yuklash, YouTube Shorts ham kiradi\n⭐ PRO: toʻliq YouTube videolari, kunlik chegarasiz va navbatsiz\n\n👇 Boshlash uchun havolani qoʻying",
         "about": "Video havolasini yuboring va faylni shu yerda, Telegramʼda oling.\n\n• Har kuni bepul yuklashlar\n• Video yoki MP3\n• Havola va fayllaringiz saqlanmaydi\n\nBoshlash tugmasini bosing va havolani qoʻying.",
         "short_about": "Video havolasini yuboring, faylini oling. Video yoki MP3, har kuni bepul.",
         "help": "Ochiq video havolasini yuboring. Guruhda: /dl <havola> yozing yoki meni belgilang. YouTube: Shorts bepul, toʻliq videolar PRO tarifida.\n\n/pro — tariflar va narxlar\n/me — mening holatim\n/mp3 <havola> — faqat audio\n/referral — bepul bonus yuklashlar\n/language — til\n/privacy · /terms · /paysupport",

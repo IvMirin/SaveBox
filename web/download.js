@@ -23,7 +23,8 @@ async function call(path, body) {
   return answer.json();
 }
 
-function show(state) {
+function show(state, mood = { work: "work", ready: "done" }[state] || "") {
+  $("box").dataset.mood = mood; // Boxy, style.css
   $("go").disabled = state === "work";
   $("bar").hidden = state !== "work";
   $("result").hidden = state !== "ready";
@@ -40,7 +41,7 @@ async function account() {
 }
 
 function refused(answer, link) {
-  show("");
+  show("", answer.action ? "" : "fail"); // a limit is not a failure
   msg.textContent = answer.message;
   retry = answer.action ? link : null;
   if (answer.action === "pro") {
@@ -107,7 +108,7 @@ async function download(link) {
     }
     account().catch(() => {});
   } catch {
-    if (!saved) { show(""); msg.textContent = msg.dataset.offline; }
+    if (!saved) { show("", "fail"); msg.textContent = msg.dataset.offline; }
   } finally {
     if (!saved) running = false;
   }
@@ -127,12 +128,16 @@ addEventListener("savebox:link", (e) => {
 
 $("tg").addEventListener("click", async () => { // for people who want the file only in the chat
   const link = findLink($("link").value);
-  if (!link) { msg.textContent = msg.dataset.bad; $("link").focus(); return; }
+  const tell = (key, mood) => {
+    msg.textContent = msg.dataset[key];
+    if (!running) $("box").dataset.mood = mood;
+  };
+  if (!link) { tell("bad", "fail"); $("link").focus(); return; }
   try {
     const { href } = await call("handoff", { url: link, audio: audio() });
-    msg.textContent = msg.dataset.opened;
+    tell("opened", "");
     location.href = href;
-  } catch { msg.textContent = msg.dataset.offline; }
+  } catch { tell("offline", "fail"); }
 });
 
 let waiting = 0;

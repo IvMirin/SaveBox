@@ -69,6 +69,7 @@ class Settings:
     referral_reward_cap: int = 10
     caption_promo: bool = True
     enable_audio: bool = True
+    welcome_picture: bool = True  # Boxy above the /start text
     queue_free: int = 3  # links one user may have waiting; more than one link per message is fine
     queue_pro: int = 10
     web_url: str = ""  # address of the page from web/; adds a button to the menu
@@ -190,6 +191,7 @@ def load_settings() -> Settings:
         referral_reward_cap=max(0, _int("REFERRAL_REWARD_CAP", 10)),
         caption_promo=_bool("CAPTION_PROMO", True),
         enable_audio=_bool("ENABLE_AUDIO", True),
+        welcome_picture=_bool("WELCOME_PICTURE", True),
         queue_free=max(1, _int("QUEUE_FREE", 3)),
         queue_pro=max(1, _int("QUEUE_PRO", 10)),
         web_url=_https("WEB_URL"),

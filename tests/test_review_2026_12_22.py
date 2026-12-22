@@ -241,7 +241,7 @@ def test_hostile_start_parameter_is_answered(tmp_path):
     arg = "u_" + base64.urlsafe_b64encode(b"[").decode().rstrip("=")
     m = make_msg()
     asyncio.run(app.cmd_start(m, CommandObject(command="start", args=arg), make_bot()))
-    assert m.reply.await_count + m.answer.await_count >= 1
+    assert m.reply.await_count + m.answer.await_count + m.answer_photo.await_count >= 1
 
 
 # 9. a source that already is MP3 was never made smaller

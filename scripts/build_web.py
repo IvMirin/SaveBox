@@ -30,8 +30,10 @@ def build(bot: str, site: str, out: Path, api: bool = False) -> list:
                           lambda m: m.group(1) if keep else "", template, flags=re.DOTALL)
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
-    for name in ("app.js", "link.js", *["download.js"] * api, "style.css", "icon.svg", "icon-192.png", "icon-512.png"):
+    for name in ("app.js", "link.js", *["download.js"] * api, "style.css", "logo.svg", "logo-dark.svg", "icon.svg", "icon-192.png",
+                 "icon-512.png", "og.png"):
         shutil.copy(web / name, out / name)
+    shutil.copytree(web / "fonts", out / "fonts")
     address = lambda lang: site if lang == "en" else f"{site}{lang}/"  # noqa: E731
     alternates = "\n".join(f'<link rel="alternate" hreflang="{c}" href="{address(c)}">' for c in texts)
     alternates += f'\n<link rel="alternate" hreflang="x-default" href="{site}">'
@@ -49,7 +51,7 @@ def build(bot: str, site: str, out: Path, api: bool = False) -> list:
         (folder / "index.html").write_text(page, encoding="utf-8")
     manifest = {
         "name": "SaveBox", "short_name": "SaveBox", "start_url": "./", "scope": "./", "display": "standalone",
-        "background_color": "#dcebf2", "theme_color": "#ffb52e",
+        "background_color": "#efe4ff", "theme_color": "#efe4ff",
         "icons": [{"src": f"icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png", "purpose": p}
                   for n in (192, 512) for p in ("any", "maskable")],
         # puts SaveBox into the Android "Share" menu of every app
