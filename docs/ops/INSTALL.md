@@ -39,7 +39,7 @@ SaveBox — это бот в Telegram. Человек присылает ему 
 
 1. **Аккаунт в Telegram** с именем пользователя (username). Проверить: Telegram → Settings → Username. Если его нет — придумайте и сохраните. Он понадобится как контакт поддержки.
 2. **Свой числовой Telegram ID.** Он нужен для команды `/admin`. Получить его можно у бота **@userinfobot** (это сторонний бот, он просто отвечает вашим ID). Откройте его в Telegram, нажмите Start — он пришлёт число вида `123456789`. Запишите.
-3. **Архив проекта** `SaveBox_ads_2026-11-14.zip` на вашем компьютере.
+3. **Архив проекта** `SaveBox_2026-12-22_v3_Boxy.zip` на вашем компьютере.
 4. **Для пути A:** аккаунт у хостинг-провайдера с VPS на Ubuntu 22.04 или 24.04, минимум 1 ГБ памяти и 20 ГБ диска. Сервер должен давать SSH-доступ (обычно это IP-адрес, логин `root` или `ubuntu` и пароль или SSH-ключ — провайдер присылает их после создания сервера). Проверьте, что в тарифе достаточно трафика: каждый скачанный файл тратит трафик сервера.
 
 ---
@@ -150,7 +150,7 @@ docker compose version
 Команда выполняется **на вашем компьютере**, а не на сервере. Откройте новое окно терминала (на Mac/Linux — Terminal, на Windows — PowerShell). Перейдите в папку, где лежит архив (например, `Загрузки`), и выполните:
 
 ```bash
-scp SaveBox_ads_2026-11-14.zip root@203.0.113.10:/root/
+scp SaveBox_2026-12-22_v3_Boxy.zip root@203.0.113.10:/root/
 ```
 
 Проверьте, что файл загрузился: `scp` покажет полосу прогресса. Если вам удобнее графический интерфейс, используйте **WinSCP** (Windows) или **Cyberduck** (Mac): подключитесь к серверу по SFTP и перетащите архив в папку `/root/`.
@@ -159,24 +159,24 @@ scp SaveBox_ads_2026-11-14.zip root@203.0.113.10:/root/
 
 ```bash
 cd ~
-unzip SaveBox_ads_2026-11-14.zip
-cd sb
+unzip SaveBox_2026-12-22_v3_Boxy.zip
+cd SaveBox
 ls
 ```
 
-Команда `ls` покажет список файлов. Вы должны увидеть `docker-compose.yml`, `Dockerfile`, `savebox`, `docs`, `README.md`. Если их нет — проверьте, что архив распакован, и что вы в папке `sb`.
+Команда `ls` покажет список файлов. Вы должны увидеть `docker-compose.yml`, `Dockerfile`, `savebox`, `docs`, `README.md`. Если их нет — проверьте, что архив распакован, и что вы в папке `SaveBox`.
 
 ### 5.2. Путь B: распаковываем архив на компьютере
 
-Распакуйте архив обычным способом: двойной клик по файлу. На Mac получится папка `sb`, на Windows — папка `sb` (если Windows создала лишнюю вложенность, найдите внутри папку `sb` с файлом `docker-compose.yml`). Запомните путь к этой папке, например `~/Downloads/sb` на Mac или `C:\Users\Имя\Downloads\sb` на Windows.
+Распакуйте архив обычным способом: двойной клик по файлу. На Mac получится папка `SaveBox`, на Windows — папка `SaveBox` (если Windows создала лишнюю вложенность, найдите внутри папку `SaveBox` с файлом `docker-compose.yml`). Запомните путь к этой папке, например `~/Downloads/SaveBox` на Mac или `C:\Users\Имя\Downloads\SaveBox` на Windows.
 
 Откройте терминал и перейдите в эту папку:
 
 ```bash
-cd ~/Downloads/sb
+cd ~/Downloads/SaveBox
 ```
 
-На Windows в PowerShell: `cd C:\Users\Имя\Downloads\sb`.
+На Windows в PowerShell: `cd C:\Users\Имя\Downloads\SaveBox`.
 
 Проверьте: `ls` (Mac) или `dir` (Windows) должен показать `docker-compose.yml`.
 
@@ -253,7 +253,7 @@ cat .env | head -5
 
 ## 7. Запускаем бота
 
-Находясь в папке `sb`, выполните:
+Находясь в папке `SaveBox`, выполните:
 
 ```bash
 docker compose up --build -d
@@ -308,7 +308,6 @@ docker compose logs -f bot
 8. **`/terms`, `/paysupport`, `/privacy`** — должны ответить текстом. Они обязательны для Telegram Stars.
 9. **`/admin`** — только для вашего аккаунта (ADMIN_ID). Должна открыться панель с кнопками «📊 Today», «📢 Ads», «📨 Push». Для других пользователей команда молчит.
 10. **`/stats`** — отчёт по работе бота. Сначала цифры будут почти нулевыми — это нормально.
-
 11. **`/brand`** — только для вас. Ставит боту аватар с Бокси и публикует набор стикеров; в ответ придёт ссылка на них. Картинка до кнопки «Старт» ставится вручную: @BotFather → `/mybots` → ваш бот → Edit Bot → Edit Description Picture → файл `savebox/pictures/description.png`.
 
 Если всё работает — бот готов к тестам пользователей. Если какой-то пункт не работает — посмотрите логи (`docker compose logs --tail=100 bot`) и раздел ниже.
@@ -327,7 +326,7 @@ docker compose logs -f bot
 
 ## 9. Как остановить, перезапустить и посмотреть состояние
 
-Все команды выполняются в папке `sb`.
+Все команды выполняются в папке `SaveBox`.
 
 | Что сделать | Команда |
 |---|---|
@@ -352,27 +351,28 @@ docker compose logs -f bot
 1. **Сделайте резервную копию** (раздел 11).
 2. **Остановите старую версию** в папке со старой версией:
    ```bash
-   cd ~/sb
+   cd ~/SaveBox
    docker compose down
    ```
-3. **Распакуйте новый архив рядом** (на сервере, например, в `~/sb-new`):
+3. **Распакуйте новый архив рядом** (на сервере, например, в `~/new`):
    ```bash
    cd ~
-   unzip SaveBox_новый.zip -d sb-new
+   unzip SaveBox_новый.zip -d new
    ```
-   В результате будет папка `sb-new/sb`. Если вы распаковали архив с вложенной папкой `sb`, путь будет `~/sb-new/sb`.
+   В результате будет папка `new/SaveBox`.
+   **Имя папки должно остаться прежним:** Docker привязывает к нему базу данных. Если старая папка называлась `sb`, переименуйте новую: `mv ~/new/SaveBox ~/new/sb`, и дальше пишите `sb` вместо `SaveBox`. Иначе бот запустится с пустой базой (старая при этом не удаляется).
 4. **Скопируйте ваш `.env` в новую папку:**
    ```bash
-   cp ~/sb/.env ~/sb-new/sb/.env
+   cp ~/SaveBox/.env ~/new/SaveBox/.env
    ```
 5. **Запустите новую версию:**
    ```bash
-   cd ~/sb-new/sb
+   cd ~/new/SaveBox
    docker compose up --build -d
    ```
 6. **Проверьте логи** (раздел 7) и пройдите тест из раздела 8.
 
-Папку со старой версией `~/sb` не удаляйте, пока новая версия не заработает несколько дней.
+Папку со старой версией `~/SaveBox` не удаляйте, пока новая версия не заработает несколько дней.
 
 **Почему нельзя запускать две версии одновременно:** они используют один токен бота, и Telegram будет отдавать сообщения то одной, то другой. Всегда останавливайте старую версию перед запуском новой.
 
@@ -388,12 +388,12 @@ docker compose logs -f bot
 docker volume ls
 ```
 
-Найдите строку, которая заканчивается на `savebox-data`. Обычно это `sb_savebox-data` (по имени папки проекта).
+Найдите строку, которая заканчивается на `savebox-data`. Обычно это `savebox_savebox-data` (по имени папки проекта).
 
 Создайте копию в домашней папке:
 
 ```bash
-docker run --rm -v sb_savebox-data:/data -v ~:/backup alpine \
+docker run --rm -v savebox_savebox-data:/data -v ~:/backup alpine \
   tar czf /backup/savebox-backup-$(date +%F).tgz -C /data .
 ```
 
@@ -466,7 +466,7 @@ docker system prune -f
 # на сервере, один раз
 sudo apt update && sudo apt install -y unzip curl
 curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker $USER   # затем exit и зайти заново
-unzip SaveBox_ads_2026-11-14.zip && cd sb
+unzip SaveBox_2026-12-22_v3_Boxy.zip && cd SaveBox
 cp .env.example .env && nano .env        # BOT_TOKEN, ADMIN_ID, SUPPORT_CONTACT, PUSH_ENABLED=0
 docker compose up --build -d
 docker compose logs -f bot               # Ctrl+C выходит из логов, бот продолжает работать
