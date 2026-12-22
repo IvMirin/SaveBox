@@ -1,0 +1,23 @@
+name: tests
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.12'}
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+      - run: python -m pyflakes savebox tests scripts
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t savebox .
+      - name: The bot starts in the hardened container and asks for a token
+        run: |
+          docker run --rm --read-only --tmpfs /tmp --cap-drop ALL savebox python -c "import savebox.bot"
+          docker run --rm --read-only --tmpfs /tmp --cap-drop ALL savebox 2>&1 | grep "BOT_TOKEN is required"

@@ -1,0 +1,17 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+data/
+*.db*
+site/
+
+# Internal documents (margin, risks, plans). This repository is public, so they stay out of it.
+# After switching the repository to private, delete the lines below and commit the files.
+/Project_Master.md
+/PROGRESS.md
+/docs/business/
+/docs/product/
+/docs/process/
+/docs/archive/
+/docs/engineering/AUDIT.md

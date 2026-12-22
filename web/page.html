@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="{{lang}}" dir="{{dir}}" data-bot="{{bot}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{lead}}">
+<meta name="theme-color" content="#ffb52e">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{lead}}">
+<meta property="og:image" content="{{site}}icon-512.png">
+<link rel="canonical" href="{{canonical}}">
+{{alternates}}
+<link rel="manifest" href="{{root}}manifest.webmanifest">
+<link rel="icon" href="{{root}}icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{root}}icon-192.png">
+<link rel="stylesheet" href="{{root}}style.css">
+</head>
+<body>
+<header>
+  <span class="name">SaveBox</span>
+  <select aria-label="Language" onchange="location.href=this.value">{{languages}}</select>
+</header>
+<main>
+  <h1>{{h1}}</h1>
+  <p class="lead">{{lead}}</p>
+  <div id="box">
+    <div class="flaps" aria-hidden="true"><i></i><i></i></div>
+    <div class="front">
+      <form id="form" novalidate>
+        <div class="row">
+          <input id="link" type="url" inputmode="url" autocomplete="off" aria-label="{{placeholder}}" placeholder="{{placeholder}}" aria-describedby="msg">
+          <button id="paste" type="button">{{paste}}</button>
+        </div>
+        <button class="go">{{go}}</button>
+        <p id="msg" role="status" data-bad="{{bad}}" data-blocked="{{blocked}}" data-opened="{{opened}}" data-copied="{{copied}}"></p>
+      </form>
+    </div>
+  </div>
+  <h2>{{faster}}</h2>
+  <div class="ways">
+    <section id="android"><h3>{{android_t}}</h3><p>{{android}}</p><button id="install" type="button" hidden>{{install}}</button></section>
+    <section id="iphone"><h3>{{iphone_t}}</h3><p>{{iphone}}</p><code id="address">{{site}}?url=</code><button id="copy" type="button" data-ok="{{copy_ok}}">{{copy}}</button></section>
+    <section id="desktop"><h3>{{desktop_t}}</h3><p>{{desktop}}</p><a class="bookmark" id="bookmark" href="javascript:location.href='{{site}}?url='+encodeURIComponent(location.href)">{{bookmarklet}}</a></section>
+  </div>
+</main>
+<footer><p>{{rights}}</p><p><a href="https://t.me/{{bot}}?start=src_web">{{chat}}</a></p></footer>
+<script type="module" src="{{root}}app.js"></script>
+</body>
+</html>

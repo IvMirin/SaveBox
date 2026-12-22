@@ -1,0 +1,5 @@
+aiogram==3.34.0
+python-dotenv==1.1.1
+# yt-dlp is pinned and must be bumped every 2-4 weeks (skills/ytdlp-service-ops): sites change constantly.
+# [default] brings yt-dlp-ejs (YouTube JS challenge scripts); [deno] installs the Deno runtime YouTube needs.
+yt-dlp[default,deno]==2026.12.12

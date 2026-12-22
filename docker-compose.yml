@@ -1,0 +1,34 @@
+services:
+  bot:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_PATH: /app/data/savebox.db
+    volumes:
+      - savebox-data:/app/data   # named volume keeps the non-root user's permissions correct
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g             # downloads live here and are deleted after sending
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 30s
+
+  # Optional, NOT verified live: self-hosted Bot API server for files up to 2000 MB.
+  # Start with:  docker compose --profile local-api up -d
+  # Needs TELEGRAM_API_ID / TELEGRAM_API_HASH from https://my.telegram.org and BOT_API_URL=http://bot-api:8081 in .env.
+  # Big files do not fit the 1 GB tmpfs: set TMP_DIR to a mounted volume first.
+  bot-api:
+    profiles: ["local-api"]
+    image: aiogram/telegram-bot-api:latest
+    restart: unless-stopped
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:-}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:-}
+      TELEGRAM_LOCAL: "1"
+    volumes:
+      - bot-api-data:/var/lib/telegram-bot-api
+
+volumes:
+  savebox-data:
+  bot-api-data:

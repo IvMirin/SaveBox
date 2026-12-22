@@ -1,0 +1,40 @@
+# Manual deploy to your server: GitHub -> Actions -> deploy -> Run workflow.
+# Secrets (Settings -> Secrets and variables -> Actions), set by the owner, never shared in chat:
+#   SSH_HOST         server address, e.g. 203.0.113.10
+#   SSH_USER         user with docker rights on the server, e.g. savebox
+#   SSH_PRIVATE_KEY  private key of a key pair made only for deploys (its public half is in the server's authorized_keys)
+#   SSH_KNOWN_HOSTS  output of `ssh-keyscan <server>` checked by the owner (protects against a fake server)
+# Optional variable DEPLOY_DIR (default: savebox in the user's home). The server keeps its own .env; it is never sent.
+name: deploy
+on:
+  workflow_dispatch:
+concurrency: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.12'}
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg rsync
+      - run: pip install -r requirements-dev.txt
+      - name: Tests must pass before anything reaches the server
+        run: pytest -q && python -m pyflakes savebox tests scripts
+      - name: Upload code and restart the bot
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR || 'savebox' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          SSH="ssh -i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes"
+          $SSH "$SSH_USER@$SSH_HOST" "mkdir -p '$DEPLOY_DIR'"
+          # .env and data stay on the server; --delete removes files deleted from the repository
+          rsync -az --delete --exclude '.env' --exclude 'data/' --exclude '.git/' --exclude '__pycache__/' \
+            -e "$SSH" ./ "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/"
+          $SSH "$SSH_USER@$SSH_HOST" "cd '$DEPLOY_DIR' && test -f .env && docker compose up --build -d && docker compose ps"
