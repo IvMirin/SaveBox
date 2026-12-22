@@ -5,19 +5,33 @@ services:
     env_file: .env
     environment:
       DATABASE_PATH: /app/data/savebox.db
+      TMP_DIR: /app/tmp            # downloads: on disk, because big files do not fit the memory of a small server
     volumes:
       - savebox-data:/app/data   # named volume keeps the non-root user's permissions correct
+      - savebox-tmp:/app/tmp     # deleted after sending; leftovers of a crash are removed at start
     read_only: true
     tmpfs:
-      - /tmp:size=1g             # downloads live here and are deleted after sending
+      - /tmp:size=256m           # caches of yt-dlp and Deno
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     stop_grace_period: 30s
 
+  # Optional: the page that downloads by itself (docs/ops/WEB.md). HTTPS certificates are automatic.
+  # Start with:  docker compose --profile web up -d
+  # Needs WEB_SERVER=1, WEB_DOMAIN=your.domain, WEB_URL=https://your.domain/ in .env,
+  # and a DNS record of the domain that points to this server. The bot's port is not open to the internet.
+  proxy:
+    profiles: ["web"]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${WEB_DOMAIN:-localhost} --to bot:8080
+    ports: ["80:80", "443:443"]
+    volumes:
+      - caddy-data:/data
+
   # Optional, NOT verified live: self-hosted Bot API server for files up to 2000 MB.
   # Start with:  docker compose --profile local-api up -d
   # Needs TELEGRAM_API_ID / TELEGRAM_API_HASH from https://my.telegram.org and BOT_API_URL=http://bot-api:8081 in .env.
-  # Big files do not fit the 1 GB tmpfs: set TMP_DIR to a mounted volume first.
   bot-api:
     profiles: ["local-api"]
     image: aiogram/telegram-bot-api:latest
@@ -31,4 +45,6 @@ services:
 
 volumes:
   savebox-data:
+  savebox-tmp:
+  caddy-data:
   bot-api-data:

@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(
@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS ads(
   active INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS ad_sends(
   ad_id INTEGER NOT NULL, user_id INTEGER NOT NULL, sent_at TEXT NOT NULL, PRIMARY KEY(ad_id, user_id));
+CREATE TABLE IF NOT EXISTS web_sessions(
+  token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
 CREATE INDEX IF NOT EXISTS idx_events_event ON events(event, ts);
 CREATE INDEX IF NOT EXISTS idx_events_user ON events(user_id, ts);
@@ -71,6 +73,7 @@ ADDED_COLUMNS = [
 FAIL_EVENTS = "('download_fail','download_too_large','download_unsupported','download_private')"
 
 OK_KINDS = ("pro", "daily", "bonus")
+WEB_SESSION_DAYS = 180
 
 
 def now() -> datetime:
@@ -363,6 +366,46 @@ class DB:
         with self._tx() as c:
             c.execute("DELETE FROM cache WHERE created_at<?", ((now() - timedelta(days=cache_days)).isoformat(),))
             c.execute("DELETE FROM events WHERE ts<?", ((now() - timedelta(days=events_days)).isoformat(),))
+            c.execute("DELETE FROM web_sessions WHERE created_at<?",
+                      ((now() - timedelta(days=WEB_SESSION_DAYS)).isoformat(),))
+
+    # ---- browsers connected to a Telegram account (only a hash of the browser's key is stored) --
+    def web_login(self, token_hash: str, user_id: int) -> None:
+        with self._tx() as c:
+            c.execute("INSERT OR REPLACE INTO web_sessions(token_hash,user_id,created_at) VALUES(?,?,?)",
+                      (token_hash, user_id, now().isoformat()))
+
+    def web_user(self, token_hash: str):
+        since = (now() - timedelta(days=WEB_SESSION_DAYS)).isoformat()
+        with self._conn() as c:
+            row = c.execute("SELECT user_id FROM web_sessions WHERE token_hash=? AND created_at>=?",
+                            (token_hash, since)).fetchone()
+            return row["user_id"] if row else None
+
+    def web_logout_all(self, user_id: int) -> int:
+        with self._tx() as c:
+            return c.execute("DELETE FROM web_sessions WHERE user_id=?", (user_id,)).rowcount
+
+    def web_browsers(self, user_id: int) -> int:
+        with self._conn() as c:
+            return c.execute("SELECT COUNT(*) FROM web_sessions WHERE user_id=?", (user_id,)).fetchone()[0]
+
+    def web_logout(self, token_hash: str) -> None:
+        with self._tx() as c:
+            c.execute("DELETE FROM web_sessions WHERE token_hash=?", (token_hash,))
+
+    # ---- screenshots -------------------------------------------------
+    def take_shot(self, user_id: int, per_user: int, total: int) -> bool:
+        """Count one paid picture reading if today's limits (UTC day) allow it: per user and for everybody."""
+        today = now().date().isoformat()
+        with self._tx() as c:
+            mine, everybody = c.execute(
+                "SELECT COALESCE(SUM(user_id=?),0),COUNT(*) FROM events WHERE event='shot' AND ts>=?",
+                (user_id, today)).fetchone()
+            if mine >= per_user or everybody >= total:
+                return False
+            c.execute("INSERT INTO events(ts,user_id,event) VALUES(?,?,'shot')", (now().isoformat(), user_id))
+            return True
 
     # ---- ads ---------------------------------------------------------
     def ad_create(self, **fields) -> int:
@@ -512,18 +555,21 @@ class DB:
                 # time from request to file, fresh downloads only (cache hits are instant)
                 "median_s": round(times[len(times) // 2] / 1000, 1) if times else None,
                 "p90_s": round(times[min(len(times) - 1, int(len(times) * 0.9))] / 1000, 1) if times else None,
-                "dau": one("SELECT COUNT(DISTINCT user_id) FROM events WHERE ts>=?", day),
-                "active": one(f"SELECT COUNT(DISTINCT user_id) FROM events WHERE {ok} AND ts>=?", since),
+                "dau": one("SELECT COUNT(DISTINCT user_id) FROM events WHERE user_id>0 AND ts>=?", day),
+                "active": one(f"SELECT COUNT(DISTINCT user_id) FROM events WHERE {ok} AND user_id>0 AND ts>=?", since),
                 "events": dict(pairs("SELECT event,COUNT(*) FROM events WHERE ts>=? GROUP BY event", since)),
                 "repeat_users": one(
-                    f"SELECT COUNT(*) FROM (SELECT user_id FROM events WHERE {ok} AND ts>=? "
+                    f"SELECT COUNT(*) FROM (SELECT user_id FROM events WHERE {ok} AND user_id>0 AND ts>=? "
                     "GROUP BY user_id HAVING COUNT(DISTINCT substr(ts,1,10))>=2)",
                     since,
                 ),
                 "limit_users": one(
                     "SELECT COUNT(DISTINCT user_id) FROM events WHERE event='limit_hit' AND ts>=?", since
                 ),
-                "group_downloads": one(f"SELECT COUNT(*) FROM events WHERE {ok} AND chat!='private' AND ts>=?", since),
+                "group_downloads": one(f"SELECT COUNT(*) FROM events WHERE {ok} AND chat NOT IN('private','web') AND ts>=?", since),
+                "web_files": one(f"SELECT COUNT(*) FROM events WHERE {ok} AND chat='web' AND ts>=?", since),
+                "web_guest_files": one(
+                    f"SELECT COUNT(*) FROM events WHERE {ok} AND chat='web' AND user_id=0 AND ts>=?", since),
                 "payers": one(
                     "SELECT COUNT(DISTINCT user_id) FROM payments WHERE paid_at>=? AND refunded_at IS NULL", since
                 ),

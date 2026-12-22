@@ -71,12 +71,29 @@ class Settings:
     enable_audio: bool = True
     queue_free: int = 3  # links one user may have waiting; more than one link per message is fine
     queue_pro: int = 10
-    web_url: str = ""  # the page from web/ (GitHub Pages); adds a button to the menu
+    web_url: str = ""  # address of the page from web/; adds a button to the menu
+    # the page as a downloader (savebox/web.py); off = the page only hands links to the bot
+    web_server: bool = False
+    web_port: int = 8080
+    web_guest_per_day: int = 1  # downloads without Telegram, per browser
+    web_guest_ip_per_day: int = 10  # ... and per address, because a cookie is easy to delete
+    web_pro_max_mb: int = 500  # the browser has no 50 MB limit
+    web_store_mb: int = 3000  # finished files waiting to be saved; more = "busy"
+    web_file_minutes: int = 10
+
+    # links from screenshots; off without a key
+    anthropic_api_key: str = ""
+    vision_model: str = "claude-haiku-5-5"
+    shots_free: int = 5  # screenshots a day per user
+    shots_pro: int = 30
+    shots_total: int = 500  # a day for everybody: the ceiling of the bill
     youtube_free: str = "shorts"  # what free daily downloads may take from YouTube: shorts | all | none
 
     # ads and upsell (free users only; PRO never sees ads)
     ads_enabled: bool = True  # sponsor message after a free file
     ad_every: int = 1  # after every Nth free file
+    adsgram_block: int = 0  # AdsGram block id: the network fills the slot when no direct sponsor is running
+    adsgram_token: str = ""
     upsell_from: int = 10  # PRO offer to frequent users after this many files (0 = off) ...
     upsell_every: int = 5  # ... and then every N files
     push_enabled: bool = False  # weekly sponsor message to free users; off until the legal check (TZ FR-8.3)
@@ -176,9 +193,23 @@ def load_settings() -> Settings:
         queue_free=max(1, _int("QUEUE_FREE", 3)),
         queue_pro=max(1, _int("QUEUE_PRO", 10)),
         web_url=_https("WEB_URL"),
+        web_server=_bool("WEB_SERVER", False),
+        web_port=_int("WEB_PORT", 8080),
+        web_guest_per_day=max(0, _int("WEB_GUEST_PER_DAY", 1)),
+        web_guest_ip_per_day=max(0, _int("WEB_GUEST_IP_PER_DAY", 10)),
+        web_pro_max_mb=max(1, _int("WEB_PRO_MAX_MB", 500)),
+        web_store_mb=max(2 * _int("WEB_PRO_MAX_MB", 500), 100, _int("WEB_STORE_MB", 3000)),
+        web_file_minutes=max(2, _int("WEB_FILE_MINUTES", 10)),
+        anthropic_api_key=os.getenv("ANTHROPIC_API_KEY", "").strip(),
+        vision_model=os.getenv("VISION_MODEL", "").strip() or "claude-haiku-5-5",
+        shots_free=max(0, _int("SHOTS_FREE_PER_DAY", 5)),
+        shots_pro=max(0, _int("SHOTS_PRO_PER_DAY", 30)),
+        shots_total=max(0, _int("SHOTS_TOTAL_PER_DAY", 500)),
         youtube_free=_choice("YT_FREE", ("shorts", "all", "none"), "shorts"),
         ads_enabled=_bool("ADS_ENABLED", True),
         ad_every=max(1, _int("AD_EVERY", 1)),
+        adsgram_block=max(0, _int("ADSGRAM_BLOCK_ID", 0)),
+        adsgram_token=os.getenv("ADSGRAM_TOKEN", "").strip(),
         upsell_from=max(0, _int("UPSELL_FROM", 10)),
         upsell_every=max(1, _int("UPSELL_EVERY", 5)),
         push_enabled=_bool("PUSH_ENABLED", False),

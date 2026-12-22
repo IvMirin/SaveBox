@@ -19,5 +19,5 @@ jobs:
       - run: docker build -t savebox .
       - name: The bot starts in the hardened container and asks for a token
         run: |
-          docker run --rm --read-only --tmpfs /tmp --cap-drop ALL savebox python -c "import savebox.bot"
+          docker run --rm --read-only --tmpfs /tmp --cap-drop ALL savebox python -c "import savebox.bot, savebox.web, scripts.build_web"
           docker run --rm --read-only --tmpfs /tmp --cap-drop ALL savebox 2>&1 | grep "BOT_TOKEN is required"

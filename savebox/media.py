@@ -55,13 +55,29 @@ def extract_url(text):
     return match.group(0).rstrip(_TRAILING) if match else None
 
 
+# "vm.tiktok.com/ZM123/" typed or copied without https://. A path is required, so "example.com" stays plain text.
+_BARE = re.compile(r"(?<![\w@./:-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}/[^\s<>]+", re.IGNORECASE)
+
+
+def find_urls(text: str) -> list:
+    """Every link in a text, in order: with https:// or, when there is none, as people type them: youtu.be/abc."""
+    urls = [u for u in (extract_url(part) for part in URL_RE.findall(text or "")) if u]
+    return urls or ["https://" + part.rstrip(_TRAILING) for part in _BARE.findall(text or "")]
+
+
+def link_path(url: str) -> str:
+    """Path and query: longer than "/" means the link points at something, not at a home page."""
+    p = urlparse(url)
+    return p.path + (f"?{p.query}" if p.query else "")
+
+
 def message_urls(message) -> list:
     """Every link of a message, in order, without repeats: plain links in the text or in a photo/video caption,
     and links hidden under words (forwarded channel posts). A hidden link counts only when no plain one exists."""
     if message is None:
         return []
     text = message.text or message.caption or ""
-    urls = [u for u in (extract_url(part) for part in URL_RE.findall(text)) if u]
+    urls = find_urls(text)
     if not urls:
         entities = (message.entities if message.text else message.caption_entities) or []
         urls = [e.url for e in entities if e.type == "text_link" and extract_url(e.url or "")]

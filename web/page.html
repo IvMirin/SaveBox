@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{lang}}" dir="{{dir}}" data-bot="{{bot}}">
+<html lang="{{lang}}" dir="{{dir}}" data-bot="{{bot}}"{{#api}} data-api="1"{{/api}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,11 +19,11 @@
 <body>
 <header>
   <span class="name">SaveBox</span>
-  <select aria-label="Language" onchange="location.href=this.value">{{languages}}</select>
+  <select id="lang" aria-label="Language">{{languages}}</select>
 </header>
 <main>
-  <h1>{{h1}}</h1>
-  <p class="lead">{{lead}}</p>
+  <h1>{{^api}}{{h1}}{{/api}}{{#api}}{{h1_api}}{{/api}}</h1>
+  <p class="lead">{{^api}}{{lead}}{{/api}}{{#api}}{{lead_api}}{{/api}}</p>
   <div id="box">
     <div class="flaps" aria-hidden="true"><i></i><i></i></div>
     <div class="front">
@@ -32,11 +32,29 @@
           <input id="link" type="url" inputmode="url" autocomplete="off" aria-label="{{placeholder}}" placeholder="{{placeholder}}" aria-describedby="msg">
           <button id="paste" type="button">{{paste}}</button>
         </div>
-        <button class="go">{{go}}</button>
-        <p id="msg" role="status" data-bad="{{bad}}" data-blocked="{{blocked}}" data-opened="{{opened}}" data-copied="{{copied}}"></p>
+        {{^api}}<button class="go">{{go}}</button>{{/api}}
+        {{#api}}<fieldset class="kind" aria-label="{{video}} / {{audio}}">
+          <label><input type="radio" name="kind" value="video" checked><span>{{video}}</span></label>
+          <label><input type="radio" name="kind" value="audio"><span>{{audio}}</span></label>
+        </fieldset>
+        <button class="go" id="go">{{go_api}}</button>
+        <button class="plain" id="tg" type="button">{{tg}}</button>{{/api}}
+        <p id="msg" role="status" data-bad="{{bad}}" data-blocked="{{blocked}}" data-opened="{{opened}}" data-copied="{{copied}}"{{#api}} data-wait="{{wait}}" data-work="{{work}}" data-ready="{{ready}}" data-offline="{{offline}}"{{/api}}></p>
+        {{#api}}<progress id="bar" max="1" hidden></progress>
+        <div id="result" hidden>
+          <a class="button" id="save" download>{{save}}</a>
+          <p id="sent" data-sending="{{sending}}" data-yes="{{sent_yes}}" data-no="{{sent_no}}"></p>
+          <aside id="ad" hidden><b></b><p></p><a class="button" target="_blank" rel="sponsored noopener"></a></aside>
+        </div>
+        <a class="button" id="pro" target="_blank" rel="noopener" data-href="https://t.me/{{bot}}?start=pro_web" hidden>{{pro}}</a>{{/api}}
       </form>
     </div>
   </div>
+  {{#api}}<section id="account" hidden>
+    <div id="guest"><p>{{connect_why}}</p><button id="connect" type="button">{{connect}}</button><p id="code" role="status" data-text="{{code}}"></p></div>
+    <div id="member" hidden><p><b>{{connected}}</b></p><label class="copy"><input type="checkbox" id="copyto" checked> {{copy_tg}}</label><button class="plain" id="logout" type="button">{{logout}}</button></div>
+    <p id="left" data-text="{{left}}"></p>
+  </section>{{/api}}
   <h2>{{faster}}</h2>
   <div class="ways">
     <section id="android"><h3>{{android_t}}</h3><p>{{android}}</p><button id="install" type="button" hidden>{{install}}</button></section>
@@ -44,7 +62,7 @@
     <section id="desktop"><h3>{{desktop_t}}</h3><p>{{desktop}}</p><a class="bookmark" id="bookmark" href="javascript:location.href='{{site}}?url='+encodeURIComponent(location.href)">{{bookmarklet}}</a></section>
   </div>
 </main>
-<footer><p>{{rights}}</p><p><a href="https://t.me/{{bot}}?start=src_web">{{chat}}</a></p></footer>
+<footer><p>{{^api}}{{rights}}{{/api}}{{#api}}{{rights_api}}{{/api}}</p><p><a href="https://t.me/{{bot}}?start=src_web">{{chat}}</a></p></footer>
 <script type="module" src="{{root}}app.js"></script>
 </body>
 </html>

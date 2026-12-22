@@ -30,6 +30,7 @@ from aiogram.types import (
     PreCheckoutQuery,
 )
 
+from .adsgram import NetAd, fetch_ad
 from .config import SUBSCRIPTION_PERIOD, USD_PER_STAR, Settings, load_settings
 from .db import AD_PLACEMENTS, DB, OK_KINDS, hours_to_reset, now
 from .i18n import SUPPORTED, detect_language, t
@@ -38,6 +39,7 @@ from .media import (MediaError, NeedsProError, PrivateError, TooLargeError, Unsu
 from .platform10.guest_mode import GuestModeHandler
 from .platform10.settings_sync import desired_settings, sync_bot_settings
 from .priority import PrioritySlots
+from .vision import MAX_IMAGE, NAMES, VisionError, find_by_title, read_screenshot
 
 log = logging.getLogger("savebox")
 
@@ -73,6 +75,8 @@ class App:
         self.pending: OrderedDict = OrderedDict()  # user -> (jobs, expires): links to deliver right after payment
         self.sub_link: str | None = None  # reusable invoice link of the monthly subscription
         self.pushing = False  # one push round at a time
+        self.web = None  # savebox/web.py, when WEB_SERVER=1
+        self.page_on = settings.web_server  # turned off when the page could not start: never send people there
         self.guest: GuestModeHandler | None = None  # created on the first guest message
         self.guest_kinds: dict[int, str] = {}  # quota kind taken by a running guest request, for refunds
 
@@ -87,7 +91,8 @@ class App:
             self.db.log_event(user.id, "new_user", source, chat_type)
         return self.db.get_user(user.id), created
 
-    def remember(self, url: str) -> str:
+    def remember(self, url) -> str:
+        """`url`: a link, or (link, audio) for a start parameter made by our page."""
         token = secrets.token_urlsafe(8)
         self.links[token] = (url, time.monotonic() + LINK_TTL)
         while len(self.links) > LINK_MAX:
@@ -207,7 +212,8 @@ class App:
                 log.warning("subscription link failed, selling a one-time month instead: %s", e)
         return self.sub_link
 
-    async def shop_kb(self, bot: Bot, lang: str, user_id: int, private: bool) -> InlineKeyboardMarkup:
+    async def shop_kb(self, bot: Bot, lang: str, user_id: int, private: bool, packs: bool = True) -> InlineKeyboardMarkup:
+        """packs=False: the pack would not help here (it does not raise the size limit)."""
         me = await bot.me()
         if not private:  # invoices can only be paid in the private chat
             return kb([InlineKeyboardButton(text=t(lang, "btn_shop"), url=f"https://t.me/{me.username}?start=pro")])
@@ -224,7 +230,7 @@ class App:
             p = products["year"]
             off = f" (−{self.s.year_discount}%)" if self.s.year_discount > 0 else ""
             rows.append([InlineKeyboardButton(text=t(lang, "btn_year", stars=p.stars) + off, callback_data="buy:year")])
-        if "pack" in products:
+        if "pack" in products and packs:
             p = products["pack"]
             rows.append([InlineKeyboardButton(text=t(lang, "btn_pack", n=p.credits, stars=p.stars),
                                               callback_data="buy:pack")])
@@ -235,7 +241,8 @@ class App:
             [InlineKeyboardButton(text=t(lang, "btn_shop"), callback_data="m:pro"),
              InlineKeyboardButton(text=t(lang, "btn_invite"), callback_data="m:ref")],
             [InlineKeyboardButton(text=t(lang, "btn_lang"), callback_data="m:lang")],
-            [InlineKeyboardButton(text="📲 Android · iPhone · PC", url=self.s.web_url)] if self.s.web_url else [],
+            [InlineKeyboardButton(text="📲 Android · iPhone · PC", url=self.s.web_url)]
+            if self.s.web_url and (self.page_on or not self.s.web_server) else [],
         )
 
     def file_kb(self, lang: str, url: str, username: str, user_id: int, audio: bool) -> InlineKeyboardMarkup:
@@ -309,7 +316,7 @@ class App:
                 target, url, audio = queue.popleft()
                 self.current[uid] = (url, audio)
                 waited = 0.0
-                while uid in self.active and waited < self.s.download_timeout_seconds + 120:  # a guest-mode download
+                while uid in self.active and waited < self.s.download_timeout_seconds * 3 + 120:  # guest mode or the page
                     await asyncio.sleep(GUEST_POLL)
                     waited += GUEST_POLL
                 outcome = await self.deliver(target, bot, user, url, audio, last=not queue)
@@ -423,8 +430,17 @@ class App:
             if not pro and self.s.pro_max_mb > self.s.free_max_mb:
                 self.db.log_event(uid, "too_large_upsell", domain, chat)
                 text = t(lang, "too_large_pro", mb=max_mb, pro_mb=self.s.pro_max_mb)
-                rows = (await self.shop_kb(bot, lang, uid, private)).inline_keyboard
+                rows = (await self.shop_kb(bot, lang, uid, private, packs=False)).inline_keyboard
                 outcome = "paywall"
+            elif self.page_on and self.s.web_pro_max_mb > max_mb:  # the browser has no 50 MB limit
+                if pro:
+                    text = t(lang, "too_large_page", mb=max_mb, pro_mb=self.s.web_pro_max_mb)
+                    rows = [[InlineKeyboardButton(text=t(lang, "btn_page"),
+                                                  url=f"{self.s.web_url}?pro=1&url={quote(url, safe='')}")]]
+                else:
+                    text += "\n\n" + t(lang, "too_large_page_pro", pro_mb=self.s.web_pro_max_mb)
+                    rows = (await self.shop_kb(bot, lang, uid, private, packs=False)).inline_keyboard
+                    outcome = "paywall"
             if self.s.enable_audio and not audio:  # the sound alone usually fits
                 text += "\n\n" + t(lang, "try_audio")
                 rows = [*rows, [InlineKeyboardButton(text=AUDIO_LABEL, callback_data=f"a:{self.remember(url)}")]]
@@ -458,6 +474,13 @@ class App:
                 await status.delete()
             except TelegramAPIError:
                 pass
+        await self.reward(bot, uid)
+        if private and last and kind != "pro":
+            await self.after_file(m, bot, uid, lang, kind)
+        return "ok"
+
+    async def reward(self, bot: Bot, uid: int) -> None:
+        """Count a delivered file; the first one of an invited user pays the referral bonus."""
         referrer = self.db.record_success(uid, self.s.referral_bonus_downloads, self.s.referral_reward_cap)
         if referrer:
             self.db.log_event(referrer, "referral_reward")
@@ -466,9 +489,6 @@ class App:
                     referrer, t(self.lang(referrer), "ref_reward", bonus=self.s.referral_bonus_downloads))
             except TelegramAPIError:
                 pass
-        if private and last and kind != "pro":
-            await self.after_file(m, bot, uid, lang, kind)
-        return "ok"
 
     async def after_file(self, m: Message, bot: Bot, uid: int, lang: str, kind: str) -> None:
         """At most ONE extra message after a free file, by priority:
@@ -492,6 +512,11 @@ class App:
                 if ad:
                     await self.send_ad(bot, m.chat.id, ad, lang, push=False)
                     self.db.ad_viewed(ad["id"], uid)
+                elif self.s.adsgram_block:  # no direct sponsor: they pay more, so the network comes second
+                    net = await fetch_ad(self.s.adsgram_block, self.s.adsgram_token, uid, lang)
+                    if net:
+                        await self.send_net_ad(bot, m.chat.id, net, lang)
+                        self.db.log_event(uid, "net_ad_view")
         except TelegramAPIError as e:
             log.info("after-file message not sent: %s", e)
 
@@ -517,6 +542,20 @@ class App:
             await bot.send_photo(chat_id, ad["photo"], caption=text, parse_mode="HTML", reply_markup=markup)
         else:
             await bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+
+    async def send_net_ad(self, bot: Bot, chat_id: int, ad: NetAd, lang: str) -> None:
+        """AdsGram's rules: HTML text, its picture and buttons, and the message must not be forwardable."""
+        text = f"{t(lang, 'ad_label')}\n\n{ad.text}"
+        markup = kb(*([InlineKeyboardButton(text=label, url=link)] for label, link in ad.buttons),
+                    [InlineKeyboardButton(text=t(lang, "btn_no_ads"), callback_data="m:pro")])
+        if ad.image and len(text) <= 1024:
+            try:
+                await bot.send_photo(chat_id, ad.image, caption=text, parse_mode="HTML", reply_markup=markup,
+                                     protect_content=True)
+                return
+            except TelegramBadRequest as e:  # Telegram could not load the picture: the text is still an ad
+                log.info("ad picture refused: %s", e)
+        await bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup, protect_content=True)
 
     async def cb_unsub(self, c: CallbackQuery) -> None:
         self.ensure(c.from_user)
@@ -662,7 +701,102 @@ class App:
         if not urls and m.media_group_id:  # an album is many messages and only one has the caption
             return
         user, _ = self.ensure(m.from_user, m.chat.type)
+        if not urls and self.s.anthropic_api_key and self.picture_of(m):
+            await self.from_screenshot(m, bot, user["language"])
+            return
         await self.route(m, bot, user["language"], urls, audio=False)
+
+    # ---- screenshot -> link -------------------------------------------
+    @staticmethod
+    def picture_of(m: Message):
+        """The picture to read: a photo, or an image sent as a file (sharper, so better for small text)."""
+        if m.photo:
+            return m.photo[-1]
+        d = m.document
+        return d if d and d.mime_type in ("image/jpeg", "image/png", "image/webp") else None
+
+    async def from_screenshot(self, m: Message, bot: Bot, lang: str) -> None:
+        uid, picture = m.from_user.id, self.picture_of(m)
+        hint = t(lang, "no_link")
+        if (picture.file_size or 0) > MAX_IMAGE:
+            await m.reply(hint)
+            return
+        if not self.db.take_shot(uid, self.s.shots_pro if self.db.is_pro(uid) else self.s.shots_free,
+                                 self.s.shots_total):
+            await m.reply(t(lang, "shot_limit"))
+            return
+        status = await m.reply(t(lang, "shot_wait"))
+        try:
+            data = await bot.download(picture)
+            shot = await read_screenshot(data.getvalue(), self.s.anthropic_api_key, self.s.vision_model)
+        except (VisionError, TelegramAPIError, OSError, asyncio.TimeoutError) as e:
+            log.warning("screenshot not read: %s", redact(str(e)))
+            self.db.log_event(uid, "shot_fail", chat=m.chat.type)
+            await self.tell(status, m, hint)
+            return
+        if shot.links:
+            self.db.log_event(uid, "shot_link", domain_of(shot.links[0]), m.chat.type)
+            try:
+                await status.delete()
+            except TelegramAPIError:
+                pass
+            await self.route(m, bot, lang, shot.links, audio=False)
+            return
+        found = await asyncio.to_thread(find_by_title, shot)
+        if found:  # a match by title can be wrong: one tap to confirm, nothing is spent before it
+            self.db.log_event(uid, "shot_title", shot.platform, m.chat.type)
+            yes = InlineKeyboardButton(text=t(lang, "btn_shot_yes"), callback_data=f"s:{self.remember(found[0])}")
+            await self.tell(status, m, t(lang, "shot_found", title=found[1]), kb([yes]))
+            return
+        self.db.log_event(uid, "shot_none", shot.platform, m.chat.type)
+        await self.tell(status, m, t(lang, "shot_none", app=NAMES.get(shot.platform, "…")))
+
+    async def cb_shot(self, c: CallbackQuery, bot: Bot) -> None:
+        url = self.recall(c.data.split(":", 1)[1])
+        self.ensure(c.from_user)
+        if not url or not isinstance(c.message, Message):
+            await c.answer(t(self.lang(c.from_user.id), "no_link"), show_alert=True)
+            return
+        await c.answer()
+        await self.submit(c.message, bot, c.from_user, [(url, False)])
+
+    # ---- the page asks to connect this Telegram account ---------------
+    async def ask_connect(self, m: Message, lang: str, token: str) -> None:
+        code = self.web.connect_code(token) if self.web and m.chat.type == "private" else None
+        if not code:
+            await m.answer(t(lang, "web_expired"))
+            return
+        await m.answer(t(lang, "web_connect", code=code), reply_markup=kb(
+            [InlineKeyboardButton(text=t(lang, "btn_connect_yes"), callback_data=f"wc:{token}", style="success")],
+            [InlineKeyboardButton(text=t(lang, "btn_connect_no"), callback_data=f"wn:{token}")]))
+
+    async def cb_connect(self, c: CallbackQuery) -> None:
+        self.ensure(c.from_user)
+        lang = self.lang(c.from_user.id)
+        action, token = c.data.split(":", 1)
+        done = bool(self.web) and self.web.finish_connect(token, c.from_user.id if action == "wc" else None)
+        if not done:  # too late or a second tap: do not write over "Connected"
+            await c.answer(t(lang, "web_expired"), show_alert=True)
+            return
+        key = "web_connected" if action == "wc" else "web_refused"
+        await c.answer()
+        if isinstance(c.message, Message):
+            await self.tell(c.message, c.message, t(lang, key), self.disconnect_kb(lang) if action == "wc" else None)
+
+    @staticmethod
+    def disconnect_kb(lang: str) -> InlineKeyboardMarkup:
+        return kb([InlineKeyboardButton(text=t(lang, "btn_disconnect"), callback_data="wx")])
+
+    async def cb_disconnect(self, c: CallbackQuery) -> None:
+        """Works without the browser itself: a lost phone, somebody else's computer."""
+        self.ensure(c.from_user)
+        self.db.web_logout_all(c.from_user.id)
+        await c.answer("✅ " + t(self.lang(c.from_user.id), "btn_disconnect"), show_alert=True)
+        if isinstance(c.message, Message):
+            try:
+                await c.message.edit_reply_markup(reply_markup=None)
+            except TelegramAPIError:
+                pass
 
     async def cmd_mp3(self, m: Message, bot: Bot) -> None:
         if not self.s.enable_audio:
@@ -706,13 +840,23 @@ class App:
                 referrer = 0
             if referrer and self.db.add_referral(m.from_user.id, referrer):
                 self.db.log_event(m.from_user.id, "referral_join")
-        if arg == "pro":
+        if arg.startswith("c_"):
+            await self.ask_connect(m, user["language"], arg[2:])
+            return
+        if arg in ("pro", "pro_web"):
             await self.show_shop(m, bot, m.from_user)
             return
-        link = link_from_start(arg)
+        # l_: a link of any length kept by our own page; u_: a short link packed into the parameter itself
+        link, audio = link_from_start(arg), False
+        if arg.startswith("l_"):
+            kept = self.recall(arg[2:])
+            if not isinstance(kept, tuple):  # 6 hours passed or the bot was restarted
+                await m.answer(t(user["language"], "no_link"))
+                return
+            link, audio = kept
         if link:  # opened from the SaveBox page or a "Share to SaveBox" button: the link is already here
             self.db.log_event(m.from_user.id, "web_open", domain_of(link), m.chat.type)
-            await self.route(m, bot, user["language"], [link], audio=False)
+            await self.route(m, bot, user["language"], [link], audio=audio)
             return
         markup = self.menu_kb(user["language"]) if m.chat.type == "private" else None
         await m.answer(t(user["language"], "welcome", free=self.s.free_downloads_per_day), reply_markup=markup)
@@ -732,6 +876,9 @@ class App:
             lines.append(line)
             if "{height}" in line and self.s.queue_pro > self.s.queue_free:
                 lines.append(t(lang, "shop_batch"))
+        if self.page_on and self.s.web_pro_max_mb > self.s.pro_max_mb:
+            at = next((i for i, line in enumerate(lines) if "{height}" in line), 0) + 1
+            lines.insert(at, t(lang, "shop_web", pro_mb=self.s.web_pro_max_mb))
         return "\n".join(lines).format(height=self.s.pro_max_height, mb=self.s.pro_max_mb,
                                        pack=self.s.pack_downloads, batch=self.s.queue_pro)
 
@@ -793,6 +940,8 @@ class App:
         user, _ = self.ensure(m.from_user, m.chat.type)
         lang = user["language"]
         markup = self.menu_kb(lang) if m.chat.type == "private" else None
+        if markup and self.db.web_browsers(m.from_user.id):
+            markup.inline_keyboard.extend(self.disconnect_kb(lang).inline_keyboard)
         await m.answer(self.status_text(lang, m.from_user.id), reply_markup=markup)
 
     async def cmd_help(self, m: Message) -> None:
@@ -806,7 +955,11 @@ class App:
 
     async def cmd_privacy(self, m: Message) -> None:
         user, _ = self.ensure(m.from_user, m.chat.type)
-        await m.answer(t(user["language"], "privacy", days=self.s.cache_days))
+        lang, parts = user["language"], ["privacy"]
+        # only what is really switched on: each of these sends or keeps something more
+        parts += ["privacy_ai"] * bool(self.s.anthropic_api_key) + ["privacy_ads"] * bool(self.s.adsgram_block)
+        parts += ["privacy_web"] * self.page_on
+        await m.answer("\n\n".join(t(lang, p, days=self.s.cache_days, minutes=self.s.web_file_minutes) for p in parts))
 
     async def cmd_terms(self, m: Message) -> None:  # required by Telegram's payments checklist
         user, _ = self.ensure(m.from_user, m.chat.type)
@@ -1220,6 +1373,11 @@ def format_stats(s: dict, server_cost_usd_month: float = 0.0) -> str:
         f"refunds {s['refunds']}\n"
         f"Sales: {sales}\n"
         f"Ads: {ad_line}\n"
+        f"Ad network: {ev.get('net_ad_view', 0)} views (revenue: see the AdsGram cabinet)\n"
+        f"Page: files {s['web_files']} (without Telegram {s['web_guest_files']}), browsers connected "
+        f"{ev.get('web_connect', 0)}\n"
+        f"Screenshots: {ev.get('shot', 0)} read, link {ev.get('shot_link', 0)}, by title {ev.get('shot_title', 0)}, "
+        f"nothing {ev.get('shot_none', 0)}, errors {ev.get('shot_fail', 0)}\n"
         f"Upsell offers to frequent users: {ev.get('upsell_shown', 0)}; promo opt-outs {ev.get('push_off', 0)}, "
         f"blocks after push {ev.get('push_blocked', 0)}\n"
         f"{money}"
@@ -1258,6 +1416,9 @@ def build_dispatcher(app: App) -> Dispatcher:
     dp.callback_query.register(app.cb_buy, F.data.startswith("buy:"))
     dp.callback_query.register(app.cb_menu, F.data.startswith("m:"))
     dp.callback_query.register(app.cb_audio, F.data.startswith("a:"))
+    dp.callback_query.register(app.cb_shot, F.data.startswith("s:"))
+    dp.callback_query.register(app.cb_disconnect, F.data == "wx")
+    dp.callback_query.register(app.cb_connect, F.data.startswith("wc:") | F.data.startswith("wn:"))
     dp.callback_query.register(app.cb_admin, F.data.startswith("adm:"))
     dp.callback_query.register(app.cb_unsub, F.data == "unsub")
     dp.pre_checkout_query.register(app.pre_checkout)
@@ -1275,7 +1436,7 @@ def start_source(arg: str) -> str:
     """Where a new user came from, by the start parameter. Use t.me/<bot>?start=src_<name> in ads and posts."""
     if arg.startswith("src_"):
         return re.sub(r"[^a-z0-9_-]", "", arg[4:].lower())[:20] or "other"
-    for prefix, name in (("u_", "web"), ("ref_", "referral"), ("_tgr_", "affiliate"), ("pro", "group")):
+    for prefix, name in (("u_", "web"), ("l_", "web"), ("c_", "web"), ("pro_web", "web"), ("ref_", "referral"), ("_tgr_", "affiliate"), ("pro", "group")):
         if arg.startswith(prefix):
             return name
     return "direct" if not arg else "other"
@@ -1325,9 +1486,31 @@ def make_bot(settings: Settings) -> Bot:
     return Bot(settings.bot_token, session=AiohttpSession(timeout=300))  # ~49 MB uploads need > 60 s
 
 
+def clean_leftovers(folder: str) -> None:
+    """Files of a run that was killed. The system temp folder is emptied by the container itself."""
+    for path in Path(folder).glob("savebox-*") if folder else ():
+        shutil.rmtree(path, ignore_errors=True)
+
+
+async def start_page(app: App, bot: Bot) -> None:
+    """The page is an extra: a mistake in its settings must not stop the bot."""
+    page = None
+    try:
+        from .web import WebServer  # imported here: the bot alone does not need it
+        page = WebServer(app, bot, (await bot.me()).username)
+        await page.start()
+        app.web = page
+    except Exception:
+        log.exception("the page did not start, the bot works without it; check WEB_URL, WEB_PORT and docs/ops/WEB.md")
+        app.page_on = False
+        if page:
+            await page.stop()
+
+
 async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = load_settings()
+    clean_leftovers(settings.tmp_dir)
     app = App(settings, DB(settings.database_path))
     bot = make_bot(settings)
     tasks = []
@@ -1335,8 +1518,12 @@ async def main() -> None:
         await bot.delete_webhook()
         await apply_bot_settings(bot)
         tasks = [asyncio.create_task(publish_profile(bot)), asyncio.create_task(app.maintenance(bot)), asyncio.create_task(app.push_loop(bot))]
+        if settings.web_server:
+            await start_page(app, bot)
         await build_dispatcher(app).start_polling(bot)
     finally:
+        if app.web:
+            await app.web.stop()
         for task in tasks:
             task.cancel()
         await bot.session.close()

@@ -10,6 +10,7 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt && deno --version && yt-dlp --version
 COPY savebox ./savebox
 COPY scripts ./scripts
-RUN mkdir -p /app/data && chown -R app:app /app/data
+COPY web ./web
+RUN mkdir -p /app/data /app/tmp && chown -R app:app /app/data /app/tmp
 USER app
 CMD ["python", "-m", "savebox"]

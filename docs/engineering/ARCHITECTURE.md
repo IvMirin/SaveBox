@@ -1,6 +1,6 @@
 # Architecture
 
-One Python process, SQLite, no Redis/Celery/Kubernetes/frontend. Scale only after measured demand.
+One Python process (bot and, optionally, the page), SQLite, no Redis/Celery/Kubernetes. Scale only after measured demand.
 
 ```
 Telegram update
@@ -24,6 +24,12 @@ guest mode (Bot API 10.0, off by default): "@bot <link>" in any chat → placeho
 
 group notices (limit, YouTube, cap, busy) → ephemeral message for the asker only, plain reply if refused
 
+page (WEB_SERVER=1, behind Caddy): POST /api/get → same quota, YouTube rule, SSRF checks and slots (visitors last)
+ → GET /api/job/<id> until ready → /file/<id> (only for the same browser, 10 min) → copy to the connected chat
+
+picture without a link → Claude Haiku copies the address or the title → link: normal flow;
+ title on YouTube/SoundCloud: yt-dlp search → one button to confirm; otherwise a hint
+
 push_loop (every 15 min, inside PUSH_HOURS_UTC, PUSH_ENABLED=0 by default): running push ads →
  free, active, not opted out, not blocked users without a push this week → 20 msg/s
 ```
@@ -34,9 +40,12 @@ push_loop (every 15 min, inside PUSH_HOURS_UTC, PUSH_ENABLED=0 by default): runn
 | `savebox/db.py` | users, quota, payments, referrals, cache, events, `/stats`; in-place schema upgrades |
 | `savebox/media.py` | URL safety, redirects, format choice, download, failure reasons |
 | `savebox/priority.py` | PRO-first queue |
-| `savebox/i18n.py` | all user texts, 8 languages |
+| `savebox/i18n.py` | all user texts, 13 languages |
+| `savebox/web.py`, `web/download.js` | the page that downloads by itself |
+| `savebox/vision.py` | screenshot → link |
+| `savebox/adsgram.py` | ad network, when there is no direct sponsor |
 | `web/`, `scripts/build_web.py` | static page per language; packs a link into `t.me/<bot>?start=u_…` |
 | `savebox/platform10/` | Bot API 10.x: guest mode handler, `setMySettings` sync |
 | `savebox/bot.py` | handlers, shop, payments, ads, upsell, push rounds, admin panel, reminders |
 
-Tables: `users`, `payments`, `referrals`, `events`, `cache`, `ads`, `ad_sends`. No links and no media are stored.
+Tables: `users`, `payments`, `referrals`, `events`, `cache`, `ads`, `ad_sends`, `web_sessions` (hashes only). No links and no media are stored.

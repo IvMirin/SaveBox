@@ -3,10 +3,11 @@ const START_MAX = 64; // Telegram: a start parameter is at most 64 characters of
 const TRACKING = /^(utm_\w+|si|pp|igsh|igshid|fbclid|gclid|feature|ab_channel|is_from_webapp|sender_device|share_id|ref_src|ref_url)$/;
 
 export function findLink(text) {
-  const match = /https?:\/\/[^\s<>]+/i.exec(text || "");
+  const match = /https?:\/\/[^\s<>]+/i.exec(text || "")
+    || /(?<![\w@./:-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}\/[^\s<>]+/i.exec(text || ""); // typed without https://
   if (!match) return null;
   try {
-    const url = new URL(match[0].replace(/[.,;:!?)\]}»"']+$/, ""));
+    const url = new URL(match[0].replace(/^(?!https?:)/i, "https://").replace(/[.,;:!?)\]}»"']+$/, ""));
     for (const key of [...url.searchParams.keys()]) if (TRACKING.test(key)) url.searchParams.delete(key);
     url.hash = "";
     return url.hostname.includes(".") ? url.href : null;

@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 RTL = {"ar"}
 
 
-def build(bot: str, site: str, out: Path) -> list:
+def build(bot: str, site: str, out: Path, api: bool = False) -> list:
+    """api=True: the page of savebox/web.py, which downloads by itself. Otherwise it only opens the bot."""
     if not re.fullmatch(r"[A-Za-z]\w{4,31}", bot):
         raise ValueError("BOT_USERNAME must be the bot's username without @")
     if not re.fullmatch(r"https?://[\w.:-]+(/[\w./-]*)?", site):
@@ -24,9 +25,12 @@ def build(bot: str, site: str, out: Path) -> list:
     web = ROOT / "web"
     texts = json.loads((web / "strings.json").read_text(encoding="utf-8"))
     template = (web / "page.html").read_text(encoding="utf-8")
+    for mark, keep in (("#", api), ("^", not api)):  # {{#api}}...{{/api}} and {{^api}}...{{/api}}
+        template = re.sub(r"\{\{%s\}\}(.*?)\{\{/api\}\}" % re.escape(mark + "api"),
+                          lambda m: m.group(1) if keep else "", template, flags=re.DOTALL)
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
-    for name in ("app.js", "link.js", "style.css", "icon.svg", "icon-192.png", "icon-512.png"):
+    for name in ("app.js", "link.js", *["download.js"] * api, "style.css", "icon.svg", "icon-192.png", "icon-512.png"):
         shutil.copy(web / name, out / name)
     address = lambda lang: site if lang == "en" else f"{site}{lang}/"  # noqa: E731
     alternates = "\n".join(f'<link rel="alternate" hreflang="{c}" href="{address(c)}">' for c in texts)
