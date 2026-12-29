@@ -64,7 +64,7 @@ def test_pack_adds_credits_that_are_spent_after_the_daily_quota(tmp_path):
     assert d.apply_payment(1, "p1", 25, PACK) == {"kind": "credits", "bonus": 10}
     assert d.reserve_download(1, 1) == "daily"
     assert d.reserve_download(1, 1) == "bonus"
-    assert d.usage(1, 1) == {"pro": False, "pro_until": None, "auto_renew": False, "left": 0, "bonus": 9}
+    assert d.usage(1, 1) == {"pro": False, "pro_until": None, "auto_renew": False, "sub_until": None, "left": 0, "bonus": 9}
     d.refund_download(1, "bonus")
     assert d.usage(1, 1)["bonus"] == 10
 

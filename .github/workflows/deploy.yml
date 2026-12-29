@@ -35,6 +35,6 @@ jobs:
           SSH="ssh -i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes"
           $SSH "$SSH_USER@$SSH_HOST" "mkdir -p '$DEPLOY_DIR'"
           # .env and data stay on the server; --delete removes files deleted from the repository
-          rsync -az --delete --exclude '.env' --exclude 'data/' --exclude '.git/' --exclude '__pycache__/' \
+          rsync -az --delete --exclude '.env' --exclude 'data/' --exclude 'ads/banner.html' --exclude '.git/' --exclude '__pycache__/' \
             -e "$SSH" ./ "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/"
           $SSH "$SSH_USER@$SSH_HOST" "cd '$DEPLOY_DIR' && test -f .env && docker compose up --build -d && docker compose ps"

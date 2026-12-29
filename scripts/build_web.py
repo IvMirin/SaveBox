@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parent.parent
 RTL = {"ar"}
 
 
-def build(bot: str, site: str, out: Path, api: bool = False) -> list:
-    """api=True: the page of savebox/web.py, which downloads by itself. Otherwise it only opens the bot."""
+def build(bot: str, site: str, out: Path, api: bool = False, shop=None) -> list:
+    """api=True: the page of savebox/web.py, which downloads by itself. Otherwise it only opens the bot.
+    shop(lang) gives the plans of that page: numbers, benefits of PRO and products (WebServer.shop)."""
     if not re.fullmatch(r"[A-Za-z]\w{4,31}", bot):
         raise ValueError("BOT_USERNAME must be the bot's username without @")
     if not re.fullmatch(r"https?://[\w.:-]+(/[\w./-]*)?", site):
@@ -45,6 +46,7 @@ def build(bot: str, site: str, out: Path, api: bool = False) -> list:
         values = {k: html.escape(v) for k, v in strings.items()}
         values.update(lang=lang, dir="rtl" if lang in RTL else "ltr", bot=bot, site=site, root=root,
                       canonical=address(lang), alternates=alternates, languages=options)
+        values.update(plan_values(strings, shop(lang)) if shop else dict.fromkeys(("free_items", "pro_items", "buttons", "sub_note"), ""))
         page = re.sub(r"\{\{(\w+)\}\}", lambda m: values[m.group(1)], template)
         folder = out if lang == "en" else out / lang
         folder.mkdir(exist_ok=True)
@@ -64,6 +66,20 @@ def build(bot: str, site: str, out: Path, api: bool = False) -> list:
         encoding="utf-8")
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\n")
     return list(texts)
+
+
+def plan_values(strings: dict, shop: dict) -> dict:
+    items = lambda lines: "".join(f"<li>{html.escape(x)}</li>" for x in lines)  # noqa: E731
+    free = strings["free_list"].split("\n")
+    if not shop["ads"]:
+        free = [line for line in free if "{from}" not in line]
+    return {
+        "free_items": items([line.format(**shop["numbers"]) for line in free] + [shop["youtube"]] * bool(shop["youtube"])),
+        "sub_note": html.escape(shop["note"]),
+        "pro_items": items(shop["pro"]),
+        "buttons": "".join(f'<button type="button" data-buy="{html.escape(i)}">{html.escape(label)}</button>'
+                           for i, label in shop["products"]),
+    }
 
 
 if __name__ == "__main__":

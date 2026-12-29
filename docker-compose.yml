@@ -8,6 +8,7 @@ services:
       TMP_DIR: /app/tmp            # downloads: on disk, because big files do not fit the memory of a small server
     volumes:
       - savebox-data:/app/data   # named volume keeps the non-root user's permissions correct
+      - ./ads:/app/ads:ro        # optional banner code of an ad network (ads/README.md)
       - savebox-tmp:/app/tmp     # deleted after sending; leftovers of a crash are removed at start
     read_only: true
     tmpfs:

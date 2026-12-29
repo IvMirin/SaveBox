@@ -67,6 +67,7 @@ $("lang").addEventListener("change", (e) => { location.href = e.target.value; })
 const agent = navigator.userAgent;
 const device = /android/i.test(agent) ? "android" : /iphone|ipad|ipod/i.test(agent) ? "iphone" : "desktop";
 $(device).classList.add("first");
+document.querySelector(".ways").classList.add("ready");
 $("bookmark").addEventListener("click", (e) => e.preventDefault()); // it is for dragging, not for clicking here
 
 let install;

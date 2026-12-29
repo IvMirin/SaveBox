@@ -5,6 +5,7 @@ __pycache__/
 data/
 *.db*
 site/
+ads/*.html
 
 # Internal documents (margin, risks, plans). This repository is public, so they stay out of it.
 # After switching the repository to private, delete the lines below and commit the files.

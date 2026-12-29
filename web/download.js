@@ -36,6 +36,11 @@ async function account() {
   $("account").hidden = false;
   $("guest").hidden = me.user;
   $("member").hidden = !me.user;
+  if (me.user) {
+    const day = me.until && new Date(me.until).toLocaleDateString(lang);
+    $("plan").textContent = me.pro ? $("plan").dataset[me.renew ? "renew" : "until"].replace("{date}", day) : $("plan").dataset.free;
+  }
+  $("bills").hidden = !me.paid;
   $("left").textContent = me.left === null ? "" : $("left").dataset.text.replace("{n}", me.left);
   return me;
 }
@@ -55,10 +60,39 @@ function advert(ad) {
   $("ad").hidden = !ad;
   if (!ad) return;
   const [label, text, button] = $("ad").children;
+  $("ad").querySelector?.("iframe")?.remove();
   label.textContent = ad.label;
-  text.textContent = ad.text;
-  button.textContent = ad.button;
-  button.href = ad.url;
+  text.textContent = ad.text || "";
+  button.hidden = !ad.url;
+  if (ad.url) {
+    button.textContent = ad.button;
+    button.href = ad.url;
+  } else { // an ad network: its code lives in a sandbox, see AD_HEADERS in savebox/web.py
+    const frame = document.createElement("iframe");
+    frame.title = ad.label;
+    frame.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox");
+    frame.src = root + ad.frame;
+    $("ad").append(frame);
+  }
+}
+
+async function give(ready) { // the ad of the free plan is seen first, then the file is saved by itself
+  const save = $("save");
+  show("ready");
+  advert(ready.ad);
+  save.removeAttribute("href");
+  msg.textContent = "";
+  $("go").disabled = ready.wait > 0; // the next link waits until this file is saved
+  for (let s = ready.wait; s > 0; s--) {
+    save.textContent = save.dataset.soon.replace("{n}", s);
+    await sleep(1000);
+  }
+  $("go").disabled = false;
+  save.textContent = save.dataset.text;
+  save.href = root + ready.file.slice(1);
+  save.download = ready.name;
+  msg.textContent = msg.dataset.ready;
+  save.click();
 }
 
 async function download(link) {
@@ -89,12 +123,7 @@ async function download(link) {
       if (now.state === "ready") {
         if (!saved) {
           saved = true;
-          show("ready");
-          msg.textContent = msg.dataset.ready;
-          $("save").href = root + now.file.slice(1);
-          $("save").download = now.name;
-          advert(now.ad);
-          $("save").click();
+          await give(now);
           running = false; // the file is here; the copy may still be on its way
         }
         if (running) return; // the next download has started meanwhile
@@ -140,25 +169,59 @@ $("tg").addEventListener("click", async () => { // for people who want the file 
   } catch { tell("offline", "fail"); }
 });
 
-let waiting = 0;
-$("connect").addEventListener("click", async () => {
+let waiting = 0; // a newer click stops the older waiting
+async function telegram(ask, done, status) {
   const tab = open("about:blank", "_blank"); // opened inside the click, or the browser blocks it
   const mine = ++waiting;
   try {
-    const { code, href } = await call("connect", {});
-    $("code").textContent = $("code").dataset.text.replace("{code}", code);
+    const { code, href, active } = await ask();
+    if (active) { tab?.close(); status.textContent = status.dataset.active; return; }
+    status.textContent = code ? $("code").dataset.text.replace("{code}", code) : status.dataset.wait;
     if (tab) { tab.opener = null; tab.location = href; } else location.href = href;
     for (let i = 0; i < 300 && mine === waiting; i++) {
       await sleep(2000);
       if (document.hidden) continue;
       const me = await account().catch(() => null);
-      if (!me?.user) continue;
-      $("code").textContent = "";
-      if (retry) { const link = retry; retry = null; download(link); }
-      return;
+      if (me && done(me)) return;
     }
-  } catch { tab?.close(); $("code").textContent = msg.dataset.offline; }
+  } catch { tab?.close(); status.textContent = msg.dataset.offline; }
+}
+
+for (const button of document.querySelectorAll("[data-buy]")) {
+  button.addEventListener("click", () => {
+    let since;
+    telegram(async () => {
+      const answer = await call("buy", { product: button.dataset.buy });
+      since = answer.since;
+      return answer;
+    }, (me) => {
+      if (!me.user) return false;
+      const paid = me.paid > since; // both are the server's UTC time in one format
+      $("pay").textContent = $("pay").dataset[paid ? "done" : "wait"]; // just signed in: the bot shows the plans
+      return paid;
+    }, $("pay"));
+  });
+}
+
+$("bills").addEventListener("toggle", async () => {
+  if (!$("bills").open) return;
+  const list = $("bills").querySelector("ul");
+  try {
+    const { payments } = await call("account?lang=" + lang);
+    list.replaceChildren(...payments.map((p) => {
+      const item = document.createElement("li");
+      item.textContent = `${new Date(p.date).toLocaleDateString(lang)}: ${p.name}${p.refunded ? ` (${list.dataset.refunded})` : ""}`;
+      return item;
+    }));
+  } catch { list.textContent = msg.dataset.offline; }
 });
+
+$("connect").addEventListener("click", () => telegram(() => call("connect", {}), (me) => {
+  if (!me.user) return false;
+  $("code").textContent = "";
+  if (retry) { const link = retry; retry = null; download(link); }
+  return true;
+}, $("code")));
 
 $("logout").addEventListener("click", async () => {
   try { await call("logout", {}); await account(); } catch { msg.textContent = msg.dataset.offline; }

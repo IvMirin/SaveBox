@@ -49,9 +49,16 @@ CALLS_PER_MINUTE = 40  # POST requests per address
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
                                "font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; "
-                               "frame-ancestors 'none'",
+                               "frame-src 'self'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
+}
+# The ad network's code runs in a box of its own: no access to the page, its cookies or its address bar.
+AD_HEADERS = {
+    "Content-Security-Policy": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; "
+                               "default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "origin",  # networks count views by site
 }
 CONTENT_TYPES.add_type("font/woff2", ".woff2")  # aiohttp does not know it
 MIME = {".mp4": "video/mp4", ".mp3": "audio/mpeg", ".webm": "video/webm", ".m4a": "audio/mp4"}
@@ -102,19 +109,38 @@ class WebServer:
         self.app, self.bot, self.username = app, bot, username
         self.s, self.db = app.s, app.db
         self.jobs: dict[str, Job] = {}
-        self.pending: dict[str, tuple] = {}  # connect token -> (browser hash, code, expires)
+        self.pending: dict[str, tuple] = {}  # connect token -> (browser hash, code, expires, came to buy)
         self.day = ""
         self.used: Counter = Counter()  # today's downloads without Telegram, by browser and by address (memory only)
         self.minute = 0
         self.calls: Counter = Counter()
-        self.visitor_files = 0  # for AD_EVERY
         self.busy: set = set()  # browsers with a running download
         self.tasks: set = set()
         self.runner = None
         self.root = tempfile.mkdtemp(prefix="savebox-web-", dir=self.s.tmp_dir or None)
         self.pages = Path(self.root) / "site"
-        build(username, self.s.web_url, self.pages, api=True)
+        build(username, self.s.web_url, self.pages, api=True, shop=self.shop)
+        self.banner = self.read_banner()
         self.static = {"/" + p.relative_to(self.pages).as_posix(): p for p in self.pages.rglob("*") if p.is_file()}
+
+    def read_banner(self) -> str:
+        path = Path(self.s.web_ad_file) if self.s.web_ad_file and self.s.ads_enabled else None
+        code = path.read_text(encoding="utf-8").strip() if path and path.is_file() else ""
+        return f'<!doctype html><meta charset="utf-8"><style>body{{margin:0;text-align:center}}</style>{code}' if code else ""
+
+    def shop(self, lang: str) -> dict:
+        """What the page says about the plans: always the real numbers and only real benefits."""
+        s = self.s
+        return {
+            "numbers": {"free": s.free_downloads_per_day, "guest": s.web_guest_per_day, "height": s.free_max_height,
+                        "from": s.ad_from},
+            "ads": s.ads_enabled and s.ad_from <= s.free_downloads_per_day,
+            "pro": [line[1:].strip() for line in self.app.shop_text(lang).split("\n") if line.startswith("•")],
+            "youtube": {"shorts": "YouTube Shorts", "all": "YouTube"}.get(s.youtube_free, ""),
+            # subscription first; it must say that it renews by itself
+            "products": [(p.id, self.app.product_label(lang, p)) for p in sorted(s.products.values(), key=lambda p: bool(p.credits))],
+            "note": t(lang, "sub_note") if any(p.recurring for p in s.products.values()) else "",
+        }
 
     # ---- life --------------------------------------------------------
     def application(self) -> web.Application:
@@ -122,10 +148,13 @@ class WebServer:
         a.router.add_get("/api/me", self.me)
         a.router.add_post("/api/get", self.get)
         a.router.add_get("/api/job/{id}", self.job)
+        a.router.add_get("/api/account", self.account)
+        a.router.add_post("/api/buy", self.buy)
         a.router.add_post("/api/connect", self.connect)
         a.router.add_post("/api/logout", self.logout)
         a.router.add_post("/api/handoff", self.handoff)
         a.router.add_get("/file/{id}", self.file)
+        a.router.add_get("/ad", self.ad)
         a.router.add_get("/{path:.*}", self.page)
         return a
 
@@ -182,7 +211,7 @@ class WebServer:
         except web.HTTPException as e:
             response = web.Response(status=e.status, text=e.reason)
         if not response.prepared:
-            response.headers.update(HEADERS)
+            response.headers.update(AD_HEADERS if request.path == "/ad" and response.status == 200 else HEADERS)
             if request.path.startswith("/api/"):
                 response.headers["Cache-Control"] = "no-store"
         return response
@@ -227,7 +256,9 @@ class WebServer:
     def state_of(self, uid: int, who: str, address: str) -> dict:
         if uid:
             u = self.db.usage(uid, self.s.free_downloads_per_day)
-            return {"user": True, "pro": u["pro"], "left": None if u["pro"] else u["left"] + u["bonus"]}
+            return {"user": True, "pro": u["pro"], "left": None if u["pro"] else u["left"] + u["bonus"],
+                    "until": u["pro_until"].isoformat() if u["pro_until"] else None, "renew": u["auto_renew"],
+                    "paid": self.db.last_payment(uid)}
         mine, near = self.visitor_used(who, address)
         return {"user": False, "pro": False,
                 "left": max(0, min(self.s.web_guest_per_day - mine, self.s.web_guest_ip_per_day - near))}
@@ -247,6 +278,9 @@ class WebServer:
         who = self.browser(request)
         if not who:
             raise web.HTTPBadRequest()
+        return web.json_response(self.new_connect(who))
+
+    def new_connect(self, who: str, buying: bool = False) -> dict:
         if len(self.pending) >= JOB_LIMIT * 4:
             self.sweep()
             if len(self.pending) >= JOB_LIMIT * 4:
@@ -254,8 +288,12 @@ class WebServer:
         for old in [k for k, v in self.pending.items() if v[0] == who]:
             self.pending.pop(old)
         token, code = secrets.token_urlsafe(16), f"{secrets.randbelow(9000) + 1000}"
-        self.pending[token] = (who, code, time.monotonic() + CONNECT_TTL)
-        return web.json_response({"code": code, "href": f"https://t.me/{self.username}?start=c_{token}"})
+        self.pending[token] = (who, code, time.monotonic() + CONNECT_TTL, buying)
+        return {"code": code, "href": f"https://t.me/{self.username}?start=c_{token}"}
+
+    def wants_to_buy(self, token: str) -> bool:
+        item = self.pending.get(token)
+        return bool(item and item[3])
 
     def connect_code(self, token: str):
         item = self.pending.get(token)
@@ -274,6 +312,45 @@ class WebServer:
     async def logout(self, request):
         self.db.web_logout(self.browser(request))
         return web.json_response({"ok": True})
+
+    # ---- plans and payments ------------------------------------------
+    async def buy(self, request):
+        """Telegram Stars only: Telegram takes the money, the bot gets `successful_payment` and turns PRO on.
+        The page itself never decides that something is paid. Not signed in = first sign in, then the bot shows the plans."""
+        data, who, uid = await self.body(request), self.browser(request), self.user_of(request)
+        product = self.s.products.get(str(data.get("product")))
+        if not who or product is None:
+            raise web.HTTPBadRequest()
+        if not uid:
+            return web.json_response({**self.new_connect(who, buying=True), "since": now().isoformat()})
+        if self.app.second_subscription(uid, product):
+            return web.json_response({"active": True})
+        try:
+            link = await self.app.pay_link(self.bot, product, uid)
+        except TelegramAPIError as e:
+            log.warning("no invoice link: %s", redact(str(e)))
+            raise web.HTTPServiceUnavailable()
+        self.db.log_event(uid, "invoice", product.id, "web")
+        self.db.log_event(uid, "web_invoice", product.id, "web")
+        return web.json_response({"href": link, "since": now().isoformat()})  # a payment after this moment is the answer
+
+    async def account(self, request):
+        uid = self.user_of(request)
+        if not uid:
+            raise web.HTTPForbidden()
+        lang = request.query.get("lang") if request.query.get("lang") in SUPPORTED else "en"
+        products, out = self.s.products, []
+        for p in self.db.payments_of(uid):
+            product = products.get(p["product"])
+            name = (t(lang, "btn_pack", n=p["credits"], stars=p["stars"]) if p["credits"]
+                    else self.app.product_label(lang, product, p["stars"]) if product else f"PRO · {p['stars']} ⭐")
+            out.append({"date": p["paid_at"], "name": name, "refunded": bool(p["refunded_at"])})
+        return web.json_response({"payments": out})
+
+    async def ad(self, request):
+        if not self.banner:
+            raise web.HTTPNotFound()
+        return web.Response(text=self.banner, content_type="text/html")
 
     # ---- link -> file ------------------------------------------------
     @staticmethod
@@ -390,7 +467,7 @@ class WebServer:
                     s.download_timeout_seconds * (BIG_FILE_TIME if pro else 1), s.allow_generic_extractor, job.audio, rule,
                     lambda done: setattr(job, "done", max(job.done, done)))
             job.path, job.size, job.name = path, path.stat().st_size, file_name(meta["title"], path.suffix.lower())
-            if kind in ("daily", "visitor") and s.ads_enabled:
+            if kind in ("daily", "visitor") and s.ad_due(self.used_today(job)):
                 job.ad = self.pick_ad(job.lang, job.uid)
             fits = job.size <= (s.pro_max_bytes if pro else s.free_max_bytes)
             job.sent = "sending" if job.copy and fits else "no" if job.copy else ""
@@ -442,18 +519,22 @@ class WebServer:
         if job.folder:
             shutil.rmtree(job.folder, ignore_errors=True)
 
+    def used_today(self, job: Job) -> int:
+        """Free files of this person today, this one included."""
+        if job.uid:
+            free = self.s.free_downloads_per_day
+            return free - self.db.usage(job.uid, free)["left"]
+        return self.visitor_used(job.owner)[0]
+
     def pick_ad(self, lang: str, uid: int):
-        """The same direct sponsors as in the bot (placement "file"), as often. The page shows text only."""
-        if uid:
-            count = self.db.get_user(uid)["total_downloads"] + 1
-        else:
-            count = self.visitor_files = self.visitor_files + 1
-        if count % self.s.ad_every:
-            return None
+        """The same direct sponsors as in the bot (placement "file"), text only. None running = the network's banner."""
         ad = self.db.ad_pick("file", lang)
         text = plain_text(ad["text"]) if ad else ""
         if not text or not (ad["url"] or "").startswith("https://"):
-            return None
+            if not self.banner:
+                return None
+            self.db.log_event(uid, "web_net_ad", chat="web")
+            return {"label": t(lang, "ad_label"), "frame": "ad"}
         self.db.ad_viewed(ad["id"], uid)
         return {"label": t(lang, "ad_label"), "text": text[:300], "url": ad["url"],
                 "button": ad["button"] or t(lang, "btn_ad_open")}
@@ -500,7 +581,8 @@ class WebServer:
         if j.state == "error":
             out.update(message=j.message, action=j.action, href=j.href)
         elif j.state == "ready":
-            out.update(file=f"/file/{j.id}", name=j.name, size=j.size, sent=j.sent, ad=j.ad)
+            out.update(file=f"/file/{j.id}", name=j.name, size=j.size, sent=j.sent, ad=j.ad,
+                       wait=self.s.web_ad_seconds if j.ad else 0)
         return web.json_response(out)
 
     async def file(self, request):

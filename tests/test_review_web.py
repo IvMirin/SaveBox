@@ -62,7 +62,7 @@ const el = (id) => {
   return els.get(id);
 };
 globalThis.document = { getElementById: el, documentElement: { lang: "en", dataset: {} }, hidden: false,
-  querySelector: () => ({ value: "video" }) };
+  querySelector: () => ({ value: "video" }), querySelectorAll: () => [] };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = (t, f) => { winL[t] = f; };
 globalThis.open = () => ({ close() {} });
@@ -227,8 +227,8 @@ def test_page_respects_ad_every(tmp_path):
         ad = app.db.ad_create(placement="file", text="Buy", url="https://x.test")
         app.db.ad_set_active(ad, 1)
         done = await finish(client, await ask(client))
-        assert done["ad"] is None, "AD_EVERY=5, but the very first file already carries an ad"
-    scenario(tmp_path, story, ad_every=5)
+        assert done["ad"] is None, "ads start with file 5, but the very first file already carries an ad"
+    scenario(tmp_path, story, ad_from=5)
 
 
 # 11 --------------------------------------------------------------------------

@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(
@@ -68,12 +68,14 @@ ADDED_COLUMNS = [
     ("users", "ads_off", "INTEGER NOT NULL DEFAULT 0"),  # opted out of promo pushes
     ("users", "blocked", "INTEGER NOT NULL DEFAULT 0"),  # blocked the bot; reset when they write again
     ("users", "last_push_at", "TEXT"),
+    ("users", "sub_until", "TEXT"),  # paid end of the Telegram subscription; pro_until may be later
 ]
 
 FAIL_EVENTS = "('download_fail','download_too_large','download_unsupported','download_private')"
 
 OK_KINDS = ("pro", "daily", "bonus")
 WEB_SESSION_DAYS = 180
+SUB_EARLY = timedelta(days=2)  # a payment this close to the end of the paid month may be its renewal
 
 
 def now() -> datetime:
@@ -94,6 +96,12 @@ def hours_to_reset() -> int:
 def _is_pro(row) -> bool:
     until = parse_dt(row["pro_until"])
     return bool(until and until > now())
+
+
+def _renews(row) -> bool:
+    """A Telegram subscription is running. It may run next to a one-time year, whose end is later."""
+    end = parse_dt(row["sub_until"] or row["pro_until"])  # sub_until is empty in rows from before schema 7
+    return bool(row["auto_renew"] and end and end > now())
 
 
 class DB:
@@ -170,13 +178,14 @@ class DB:
     def usage(self, user_id: int, daily_limit: int) -> dict:
         row = self.get_user(user_id)
         if row is None:
-            return {"pro": False, "pro_until": None, "auto_renew": False, "left": 0, "bonus": 0}
+            return {"pro": False, "pro_until": None, "auto_renew": False, "sub_until": None, "left": 0, "bonus": 0}
         used = row["daily_count"] if row["daily_date"] == now().date().isoformat() else 0
         pro = _is_pro(row)
         return {
             "pro": pro,
             "pro_until": parse_dt(row["pro_until"]) if pro else None,
-            "auto_renew": bool(row["auto_renew"]) and pro,
+            "auto_renew": pro and _renews(row),
+            "sub_until": parse_dt(row["sub_until"]),
             "left": max(0, daily_limit - used),
             "bonus": row["bonus_credits"],
         }
@@ -275,18 +284,27 @@ class DB:
             )
             if cur.rowcount == 0:
                 return None
-            row = c.execute("SELECT pro_until,bonus_credits FROM users WHERE user_id=?", (user_id,)).fetchone()
+            row = c.execute("SELECT * FROM users WHERE user_id=?", (user_id,)).fetchone()
             if row is None:
                 return None
             if product.credits:
                 c.execute("UPDATE users SET bonus_credits=bonus_credits+? WHERE user_id=?", (product.credits, user_id))
                 return {"kind": "credits", "bonus": row["bonus_credits"] + product.credits}
             current = parse_dt(row["pro_until"])
-            base = max(now(), current) if current else now()
-            until = max(base, expires_at) if expires_at else base + timedelta(days=product.days)
+            moment = now()
+            base = max(moment, current) if current else moment
+            until = base + timedelta(days=product.days)
+            renews = int(_renews(row))
+            sub_until = row["sub_until"] or (row["pro_until"] if renews else None)
+            if expires_at:
+                # Add only the time this charge pays for: from the end of the month paid before to the new end. So a
+                # renewal does not stack twice, and a one-time year bought earlier does not swallow the paid month.
+                paid_end = parse_dt(row["sub_until"] or (row["pro_until"] if row["auto_renew"] else None))
+                until = base + (expires_at - max(moment, paid_end or moment))
+                until, renews, sub_until = max(until, expires_at), 1, expires_at.isoformat()
             c.execute(
-                "UPDATE users SET pro_until=?, auto_renew=?, reminded_for=NULL WHERE user_id=?",
-                (until.isoformat(), int(bool(expires_at)), user_id),
+                "UPDATE users SET pro_until=?, auto_renew=?, sub_until=?, reminded_for=NULL WHERE user_id=?",
+                (until.isoformat(), renews, sub_until, user_id),
             )
             return {"kind": "pro", "until": until}
 
@@ -300,6 +318,15 @@ class DB:
             until = (max(now(), current) if current else now()) + timedelta(days=days)
             c.execute("UPDATE users SET pro_until=?, reminded_for=NULL WHERE user_id=?", (until.isoformat(), user_id))
             return until
+
+    def payments_of(self, user_id: int, limit: int = 10) -> list:
+        with self._conn() as c:
+            return c.execute("SELECT * FROM payments WHERE user_id=? ORDER BY paid_at DESC LIMIT ?",
+                             (user_id, limit)).fetchall()
+
+    def last_payment(self, user_id: int) -> str:
+        with self._conn() as c:
+            return c.execute("SELECT COALESCE(MAX(paid_at),'') FROM payments WHERE user_id=?", (user_id,)).fetchone()[0]
 
     def get_payment(self, charge_id: str):
         with self._conn() as c:
@@ -321,7 +348,9 @@ class DB:
                 if current:
                     until = current - timedelta(days=pay["days"])
                     value = until.isoformat() if until > now() else None
-                    c.execute("UPDATE users SET pro_until=?, auto_renew=0 WHERE user_id=?", (value, uid))
+                    c.execute("UPDATE users SET pro_until=?, auto_renew=CASE WHEN ? THEN 0 ELSE auto_renew END, "
+                              "sub_until=CASE WHEN ? THEN NULL ELSE sub_until END WHERE user_id=?",
+                              (value, pay["recurring"], pay["recurring"], uid))
             return True
 
     # ---- renewal reminders -------------------------------------------
@@ -330,7 +359,8 @@ class DB:
         current = now()
         with self._conn() as c:
             rows = c.execute(
-                "SELECT user_id,language,pro_until,reminded_for FROM users WHERE pro_until IS NOT NULL AND auto_renew=0"
+                "SELECT user_id,language,pro_until,reminded_for FROM users WHERE pro_until IS NOT NULL "
+                "AND (auto_renew=0 OR (sub_until IS NOT NULL AND sub_until<=?))", (current.isoformat(),)
             ).fetchall()
         out = []
         for r in rows:
@@ -593,7 +623,8 @@ class DB:
                     since,
                 ),
                 "pro_active": one("SELECT COUNT(*) FROM users WHERE pro_until>?", now().isoformat()),
-                "subs_active": one("SELECT COUNT(*) FROM users WHERE pro_until>? AND auto_renew=1", now().isoformat()),
+                "subs_active": one(
+                    "SELECT COUNT(*) FROM users WHERE COALESCE(sub_until,pro_until)>? AND auto_renew=1", now().isoformat()),
                 "ref_joined": one("SELECT COUNT(*) FROM referrals WHERE created_at>=?", since),
                 "ref_rewarded": one("SELECT COUNT(*) FROM referrals WHERE rewarded_at>=?", since),
                 "top_fail": pairs(

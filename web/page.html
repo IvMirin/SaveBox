@@ -56,17 +56,25 @@
       <p id="msg" role="status" data-bad="{{bad}}" data-blocked="{{blocked}}" data-opened="{{opened}}" data-copied="{{copied}}"{{#api}} data-wait="{{wait}}" data-work="{{work}}" data-ready="{{ready}}" data-offline="{{offline}}"{{/api}}></p>
       {{#api}}<progress id="bar" max="1" hidden></progress>
       <div id="result" hidden>
-        <a class="button" id="save" download>{{save}}</a>
-        <p id="sent" data-sending="{{sending}}" data-yes="{{sent_yes}}" data-no="{{sent_no}}"></p>
         <aside id="ad" hidden><b></b><p></p><a class="button" target="_blank" rel="sponsored noopener"></a></aside>
+        <a class="button" id="save" data-text="{{save}}" data-soon="{{save_in}}" download>{{save}}</a>
+        <p id="sent" data-sending="{{sending}}" data-yes="{{sent_yes}}" data-no="{{sent_no}}"></p>
       </div>
       <a class="button" id="pro" target="_blank" rel="noopener" data-href="https://t.me/{{bot}}?start=pro_web" hidden>{{pro}}</a>{{/api}}
     </form>
   </div>
   {{#api}}<section id="account" hidden>
     <div id="guest"><p>{{connect_why}}</p><button id="connect" type="button">{{connect}}</button><p id="code" role="status" data-text="{{code}}"></p></div>
-    <div id="member" hidden><p><b>{{connected}}</b></p><label class="copy"><input type="checkbox" id="copyto" checked> {{copy_tg}}</label><button class="plain" id="logout" type="button">{{logout}}</button></div>
+    <div id="member" hidden><p><b id="plan" data-free="{{connected}}" data-until="{{until}}" data-renew="{{renews}}"></b></p><label class="copy"><input type="checkbox" id="copyto" checked> {{copy_tg}}</label><button class="plain" id="logout" type="button">{{logout}}</button></div>
     <p id="left" data-text="{{left}}"></p>
+    <details id="bills" hidden><summary>{{payments}}</summary><ul data-refunded="{{refunded}}"></ul></details>
+  </section>
+  <section id="plans">
+    <h2>{{plans}}</h2>
+    <div class="plans">
+      <div><h3>{{free_t}}</h3><ul>{{free_items}}</ul></div>
+      <div class="pro"><h3>PRO</h3><ul>{{pro_items}}</ul>{{buttons}}<p id="pay" role="status" data-wait="{{pay_wait}}" data-done="{{pay_done}}" data-active="{{pay_active}}"></p><p class="note">{{pay_how}} {{sub_note}}</p></div>
+    </div>
   </section>{{/api}}
   <h2>{{faster}}</h2>
   <div class="ways">
@@ -75,7 +83,7 @@
     <section id="desktop"><h3>{{desktop_t}}</h3><p>{{desktop}}</p><a class="bookmark" id="bookmark" href="javascript:location.href='{{site}}?url='+encodeURIComponent(location.href)">{{bookmarklet}}</a></section>
   </div>
 </main>
-<footer><p>{{^api}}{{rights}}{{/api}}{{#api}}{{rights_api}}{{/api}}</p><p><a href="https://t.me/{{bot}}?start=src_web">{{chat}}</a></p></footer>
+<footer><p>{{^api}}{{rights}}{{/api}}{{#api}}{{rights_api}}{{/api}}</p><p class="links"><a href="https://t.me/{{bot}}?start=src_web">{{chat}}</a>{{#api}}<a href="https://t.me/{{bot}}?start=terms">{{terms}}</a><a href="https://t.me/{{bot}}?start=privacy">{{privacy}}</a><a href="https://t.me/{{bot}}?start=support">{{support}}</a>{{/api}}</p></footer>
 <script type="module" src="{{root}}app.js"></script>
 </body>
 </html>

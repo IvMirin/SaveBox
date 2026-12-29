@@ -158,7 +158,7 @@ def test_connected_person_spends_one_download_and_gets_both(tmp_path):
         assert app.db.get_user(1)["daily_count"] == 1 and app.db.get_user(1)["total_downloads"] == 1
         assert 1 not in app.active
         me = await (await client.get("/api/me")).json()
-        assert me == {"user": True, "pro": False, "left": 1}
+        assert me.items() >= {"user": True, "pro": False, "left": 1}.items()
         quiet = await finish(client, await ask(client, copy=False))
         assert quiet["sent"] == "" and bot.send_video.await_count == 1
     scenario(tmp_path, story)
@@ -318,15 +318,15 @@ def test_the_bot_shows_the_same_code_and_connects_only_after_yes(tmp_path):
             c = SimpleNamespace(data=data, from_user=m.from_user, message=make_msg(), answer=AsyncMock())
             c.message.edit_text = AsyncMock()
             return c
-        await app.cb_connect(tap(yes.callback_data))
+        await app.cb_connect(tap(yes.callback_data), bot)
         assert (await (await client.get("/api/me")).json())["user"]
         old = tap(yes.callback_data)
-        await app.cb_connect(old)  # a second tap changes nothing
+        await app.cb_connect(old, bot)  # a second tap changes nothing
         assert "too old" in old.answer.await_args.args[0] and not old.message.edit_text.await_count
         await client.post("/api/logout", json={}, headers=HEAD)
         assert not (await (await client.get("/api/me")).json())["user"]
         refused = await (await client.post("/api/connect", json={}, headers=HEAD)).json()
-        await app.cb_connect(tap("wn:" + refused["href"].split("c_")[1]))
+        await app.cb_connect(tap("wn:" + refused["href"].split("c_")[1]), bot)
         assert not (await (await client.get("/api/me")).json())["user"]
     scenario(tmp_path, story)
 

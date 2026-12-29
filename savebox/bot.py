@@ -34,7 +34,7 @@ from aiogram.types import (
 
 from .adsgram import NetAd, fetch_ad
 from .config import SUBSCRIPTION_PERIOD, USD_PER_STAR, Settings, load_settings
-from .db import AD_PLACEMENTS, DB, OK_KINDS, hours_to_reset, now
+from .db import AD_PLACEMENTS, DB, OK_KINDS, SUB_EARLY, hours_to_reset, now
 from .i18n import SUPPORTED, detect_language, t
 from .media import (MediaError, NeedsProError, PrivateError, TooLargeError, UnsupportedError, cache_key, domain_of,
                     download, link_from_start, message_urls, redact, resolve_url, youtube_kind)
@@ -217,6 +217,22 @@ class App:
             except TelegramAPIError as e:
                 log.warning("subscription link failed, selling a one-time month instead: %s", e)
         return self.sub_link
+
+    def product_label(self, lang: str, product, stars: int | None = None) -> str:
+        stars = product.stars if stars is None else stars
+        if product.credits:
+            return t(lang, "btn_pack", n=product.credits, stars=stars)
+        return t(lang, f"btn_{product.id}", stars=stars)
+
+    async def pay_link(self, bot: Bot, product, uid: int) -> str:
+        """An invoice link for the page, only for the account that is signed in there: PRO goes to whoever pays, so
+        another Telegram account is stopped before the money moves. Raises TelegramAPIError when there is no link."""
+        label = self.product_label(self.lang(uid), product)
+        return await bot.create_invoice_link(
+            title="SaveBox PRO" if product.days else f"SaveBox +{product.credits}", description=label,
+            payload=f"buy:{product.id}:{uid}", currency="XTR",
+            prices=[LabeledPrice(label=label[:32], amount=product.stars)],
+            **({"subscription_period": SUBSCRIPTION_PERIOD} if product.recurring else {}))
 
     async def shop_kb(self, bot: Bot, lang: str, user_id: int, private: bool, packs: bool = True) -> InlineKeyboardMarkup:
         """packs=False: the pack would not help here (it does not raise the size limit)."""
@@ -513,7 +529,7 @@ class App:
                                reply_markup=await self.shop_kb(bot, lang, uid, True))
                 return
             # ads only after free daily downloads: never after PRO, purchased or bonus downloads
-            if kind == "daily" and self.s.ads_enabled and total % self.s.ad_every == 0:
+            if kind == "daily" and self.s.ad_due(self.s.free_downloads_per_day - usage["left"]):
                 ad = self.db.ad_pick("file", lang)
                 if ad:
                     await self.send_ad(bot, m.chat.id, ad, lang, push=False)
@@ -776,10 +792,11 @@ class App:
             [InlineKeyboardButton(text=t(lang, "btn_connect_yes"), callback_data=f"wc:{token}", style="success")],
             [InlineKeyboardButton(text=t(lang, "btn_connect_no"), callback_data=f"wn:{token}")]))
 
-    async def cb_connect(self, c: CallbackQuery) -> None:
+    async def cb_connect(self, c: CallbackQuery, bot: Bot) -> None:
         self.ensure(c.from_user)
         lang = self.lang(c.from_user.id)
         action, token = c.data.split(":", 1)
+        buying = bool(self.web) and self.web.wants_to_buy(token)
         done = bool(self.web) and self.web.finish_connect(token, c.from_user.id if action == "wc" else None)
         if not done:  # too late or a second tap: do not write over "Connected"
             await c.answer(t(lang, "web_expired"), show_alert=True)
@@ -788,6 +805,8 @@ class App:
         await c.answer()
         if isinstance(c.message, Message):
             await self.tell(c.message, c.message, t(lang, key), self.disconnect_kb(lang) if action == "wc" else None)
+            if buying and action == "wc":  # came from "Buy" on the page: the plans are the next step
+                await self.show_shop(c.message, bot, c.from_user)
 
     @staticmethod
     def disconnect_kb(lang: str) -> InlineKeyboardMarkup:
@@ -848,6 +867,9 @@ class App:
                 self.db.log_event(m.from_user.id, "referral_join")
         if arg.startswith("c_"):
             await self.ask_connect(m, user["language"], arg[2:])
+            return
+        if arg in ("terms", "privacy", "support"):  # links at the bottom of the page
+            await {"terms": self.cmd_terms, "privacy": self.cmd_privacy, "support": self.cmd_paysupport}[arg](m)
             return
         if arg in ("pro", "pro_web"):
             await self.show_shop(m, bot, m.from_user)
@@ -979,6 +1001,7 @@ class App:
         # only what is really switched on: each of these sends or keeps something more
         parts += ["privacy_ai"] * bool(self.s.anthropic_api_key) + ["privacy_ads"] * bool(self.s.adsgram_block)
         parts += ["privacy_web"] * self.page_on
+        parts += ["privacy_banner"] * bool(self.web and self.web.banner)
         await m.answer("\n\n".join(t(lang, p, days=self.s.cache_days, minutes=self.s.web_file_minutes) for p in parts))
 
     async def cmd_terms(self, m: Message) -> None:  # required by Telegram's payments checklist
@@ -994,8 +1017,7 @@ class App:
             await c.answer()
             return
         lang = self.lang(uid)
-        label = (t(lang, "btn_pack", n=product.credits, stars=product.stars) if product.credits
-                 else t(lang, f"btn_{product.id}", stars=product.stars))
+        label = self.product_label(lang, product)
         try:
             await bot.send_invoice(
                 chat_id=uid,
@@ -1012,13 +1034,26 @@ class App:
         await c.answer()
 
     def product_of(self, payload: str):
-        if not (payload or "").startswith("buy:"):
-            return None
-        return self.s.products.get(payload[4:])
+        """payload: buy:<product> or buy:<product>:<the only account that may pay>"""
+        parts = (payload or "").split(":")
+        return self.s.products.get(parts[1]) if parts[0] == "buy" and len(parts) in (2, 3) else None
+
+    def second_subscription(self, uid: int, product) -> bool:
+        """Telegram would charge twice a month. Near the end of the paid month it may be the renewal itself: let it pass."""
+        usage = self.db.usage(uid, 0)
+        end = usage["sub_until"] or usage["pro_until"]
+        return product.recurring and usage["auto_renew"] and end > now() + SUB_EARLY
 
     async def pre_checkout(self, q: PreCheckoutQuery) -> None:
         product = self.product_of(q.invoice_payload)
         ok = bool(product) and q.currency == "XTR" and q.total_amount == product.stars
+        lang = self.lang(q.from_user.id)
+        if ok and q.invoice_payload.count(":") == 2 and q.invoice_payload.split(":")[2] != str(q.from_user.id):
+            await q.answer(ok=False, error_message=t(lang, "pay_other"))
+            return
+        if ok and self.second_subscription(q.from_user.id, product):
+            await q.answer(ok=False, error_message=t(lang, "pay_active"))
+            return
         await q.answer(ok=ok, error_message=None if ok else "This offer has changed. Open /pro again.")
 
     @staticmethod
@@ -1419,7 +1454,7 @@ def format_stats(s: dict, server_cost_usd_month: float = 0.0) -> str:
         f"Ads: {ad_line}\n"
         f"Ad network: {ev.get('net_ad_view', 0)} views (revenue: see the AdsGram cabinet)\n"
         f"Page: files {s['web_files']} (without Telegram {s['web_guest_files']}), browsers connected "
-        f"{ev.get('web_connect', 0)}\n"
+        f"{ev.get('web_connect', 0)}, invoices {ev.get('web_invoice', 0)}, network ads {ev.get('web_net_ad', 0)}\n"
         f"Screenshots: {ev.get('shot', 0)} read, link {ev.get('shot_link', 0)}, by title {ev.get('shot_title', 0)}, "
         f"nothing {ev.get('shot_none', 0)}, errors {ev.get('shot_fail', 0)}\n"
         f"Upsell offers to frequent users: {ev.get('upsell_shown', 0)}; promo opt-outs {ev.get('push_off', 0)}, "

@@ -19,6 +19,9 @@ SUB_LINK = "https://t.me/$invoice"
 
 def make_app(tmp_path, **kw):
     kw.setdefault("free_downloads_per_day", 2)
+    kw.setdefault("ad_from", 1)  # the start of ads has its own tests: tests/test_plans.py
+    kw.setdefault("web_guest_per_day", 1)
+    kw.setdefault("web_ad_file", "")
     s = Settings(bot_token="x:y", database_path=str(tmp_path / "t.db"), **kw)
     return App(s, DB(s.database_path))
 
@@ -351,7 +354,7 @@ def test_expired_pro_falls_back_to_the_free_tier(tmp_path, fake_download):
         c.execute("UPDATE users SET pro_until=?, auto_renew=1 WHERE user_id=1", ((now() - timedelta(hours=1)).isoformat(),))
     run(app, make_msg("https://a.com/v"))
     assert fake_download[0]["height"] == 720
-    assert app.db.usage(1, 2) == {"pro": False, "pro_until": None, "auto_renew": False, "left": 1, "bonus": 0}
+    assert app.db.usage(1, 2) == {"pro": False, "pro_until": None, "auto_renew": False, "sub_until": None, "left": 1, "bonus": 0}
     assert "Plan: Free" in app.status_text("en", 1)
 
 

@@ -49,7 +49,7 @@ class Settings:
     tmp_dir: str = ""
 
     # free tier
-    free_downloads_per_day: int = 3
+    free_downloads_per_day: int = 10
     free_max_mb: int = 49
     free_max_height: int = 720
 
@@ -76,11 +76,13 @@ class Settings:
     # the page as a downloader (savebox/web.py); off = the page only hands links to the bot
     web_server: bool = False
     web_port: int = 8080
-    web_guest_per_day: int = 1  # downloads without Telegram, per browser
+    web_guest_per_day: int = 3  # downloads without Telegram, per browser
     web_guest_ip_per_day: int = 10  # ... and per address, because a cookie is easy to delete
     web_pro_max_mb: int = 500  # the browser has no 50 MB limit
     web_store_mb: int = 3000  # finished files waiting to be saved; more = "busy"
     web_file_minutes: int = 10
+    web_ad_seconds: int = 5  # the ad on the page is seen this long before the free file is saved; 0 = no waiting
+    web_ad_file: str = "ads/banner.html"  # an ad network's banner code; no such file = direct sponsors only
 
     # links from screenshots; off without a key
     anthropic_api_key: str = ""
@@ -92,7 +94,8 @@ class Settings:
 
     # ads and upsell (free users only; PRO never sees ads)
     ads_enabled: bool = True  # sponsor message after a free file
-    ad_every: int = 1  # after every Nth free file
+    ad_from: int = 3  # ads start with this free file of the day: the first ones are clean
+    ad_every: int = 1  # ... and then after every Nth file
     adsgram_block: int = 0  # AdsGram block id: the network fills the slot when no direct sponsor is running
     adsgram_token: str = ""
     upsell_from: int = 10  # PRO offer to frequent users after this many files (0 = off) ...
@@ -126,6 +129,11 @@ class Settings:
     @property
     def pro_max_bytes(self) -> int:
         return self.pro_max_mb * 1024 * 1024
+
+    def ad_due(self, used_today: int) -> bool:
+        """used_today counts the file just delivered."""
+        extra = used_today - self.ad_from
+        return self.ads_enabled and extra >= 0 and extra % self.ad_every == 0
 
     @property
     def products(self) -> dict:
@@ -174,7 +182,7 @@ def load_settings() -> Settings:
         database_path=os.getenv("DATABASE_PATH", "data/savebox.db"),
         bot_api_url=api_url,
         tmp_dir=os.getenv("TMP_DIR", "").strip(),
-        free_downloads_per_day=max(0, _int("FREE_DOWNLOADS_PER_DAY", 3)),
+        free_downloads_per_day=max(0, _int("FREE_DOWNLOADS_PER_DAY", 10)),
         free_max_mb=free_mb,
         free_max_height=free_h,
         pro_max_mb=pro_mb,
@@ -197,11 +205,13 @@ def load_settings() -> Settings:
         web_url=_https("WEB_URL"),
         web_server=_bool("WEB_SERVER", False),
         web_port=_int("WEB_PORT", 8080),
-        web_guest_per_day=max(0, _int("WEB_GUEST_PER_DAY", 1)),
+        web_guest_per_day=max(0, _int("WEB_GUEST_PER_DAY", 3)),
         web_guest_ip_per_day=max(0, _int("WEB_GUEST_IP_PER_DAY", 10)),
         web_pro_max_mb=max(1, _int("WEB_PRO_MAX_MB", 500)),
         web_store_mb=max(2 * _int("WEB_PRO_MAX_MB", 500), 100, _int("WEB_STORE_MB", 3000)),
         web_file_minutes=max(2, _int("WEB_FILE_MINUTES", 10)),
+        web_ad_seconds=min(30, max(0, _int("WEB_AD_SECONDS", 5))),
+        web_ad_file=os.getenv("WEB_AD_FILE", "ads/banner.html").strip(),
         anthropic_api_key=os.getenv("ANTHROPIC_API_KEY", "").strip(),
         vision_model=os.getenv("VISION_MODEL", "").strip() or "claude-haiku-5-5",
         shots_free=max(0, _int("SHOTS_FREE_PER_DAY", 5)),
@@ -209,6 +219,7 @@ def load_settings() -> Settings:
         shots_total=max(0, _int("SHOTS_TOTAL_PER_DAY", 500)),
         youtube_free=_choice("YT_FREE", ("shorts", "all", "none"), "shorts"),
         ads_enabled=_bool("ADS_ENABLED", True),
+        ad_from=max(1, _int("AD_FROM", 3)),
         ad_every=max(1, _int("AD_EVERY", 1)),
         adsgram_block=max(0, _int("ADSGRAM_BLOCK_ID", 0)),
         adsgram_token=os.getenv("ADSGRAM_TOKEN", "").strip(),
